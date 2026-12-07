@@ -12,7 +12,7 @@
 ##   DEFINES for other parts:
 ##     sim_acq_live, sim_result
 ##   READS from other parts:
-##     01_view_scalebars: sim_use_fov
+##     01_view_scalebars: sim_copies_mode, sim_use_fov
 ##     05_smlm_outputs: crlb_inputs
 ## END INTERFACE
 ## ─────────────────────────────────────────────────────────────────────────────
@@ -166,7 +166,7 @@ sim_result <- eventReactive(input$sim_run, {
   # multi-copy mode (each copy is rotated independently there) and in image
   # mode (the image defines orientation implicitly).
   if (isTRUE(input$sim_rotate) && !identical(input$sim_shape, "image") &&
-      !isTRUE(input$sim_multi_copy)) {
+      !sim_copies_mode()) {   # tiling rotates each copy itself
     rot_range <- max(0, as.numeric(input$sim_rotate_range %||% 180))
     angle_rad <- runif(1, -rot_range * pi / 180, rot_range * pi / 180)
     cos_a <- cos(angle_rad); sin_a <- sin(angle_rad)
@@ -185,25 +185,29 @@ sim_result <- eventReactive(input$sim_run, {
   # ── Multi-structure placement ────────────────────────────────────────────
   # Place N copies of the base structure at random positions in a rectangular
   # FOV (centred at the origin), each independently rotated.  Two drivers:
-  #   • Normal mode  → optional "Multi-copy tiling" (square copies FOV).
+  #   • Normal mode  → optional "Multi-copy tiling", placed in the same X×Y
+  #     FOV as Display → FOV (sim_use_fov() is TRUE while tiling is on, so the
+  #     axes, background and confocal window all share that one FOV).
   #   • Acquisition mode → "Number of structures" placed in the X×Y FOV.
   # Disabled for image mode because the image already fills the full FOV.
+  # Acquisition mode with 1 structure skips the copy loop (unchanged output);
+  # Normal-mode tiling with 1 copy runs it, so the single structure gets the
+  # same ±50 nm centring and per-copy rotation as copy 1 of a larger scene.
   if (acq_mode && !identical(input$sim_shape, "image")) {
     do_tiling <- TRUE
     n_copies  <- max(1L, as.integer(input$sim_acq_n_structures %||% 1L))
     tile_w    <- fov_x; tile_h <- fov_y
     rot_ea    <- TRUE
-  } else if (!acq_mode && isTRUE(input$sim_multi_copy) &&
-             !identical(input$sim_shape, "image")) {
+  } else if (sim_copies_mode()) {
     do_tiling <- TRUE
-    n_copies  <- max(2L, as.integer(input$sim_copies_n   %||% 5L))
-    tile_w    <- tile_h <- max(1, as.numeric(input$sim_copies_fov %||% 2000))
+    n_copies  <- max(1L, as.integer(input$sim_copies_n %||% 5L))  # 1 = single structure in a FOV
+    tile_w    <- fov_x; tile_h <- fov_y                          # shared Display FOV
     rot_ea    <- isTRUE(input$sim_copies_rotate)
   } else {
     do_tiling <- FALSE
   }
 
-  if (do_tiling && n_copies > 1L) {
+  if (do_tiling && (n_copies > 1L || !acq_mode)) {
     copies <- lapply(seq_len(n_copies), function(i) {
       cp <- gt
       if (rot_ea) {
@@ -349,24 +353,19 @@ sim_result <- eventReactive(input$sim_run, {
   # ── Background / noise TIDs ──────────────────────────────────────────────
   # Acquisition mode: count = background detection rate (traces/hour) × duration,
   # mirroring the structure - longer runs accumulate more non-specific TIDs.
-  # Normal mode: a plain fixed count.  Background is spread across the FOV when
-  # set, else the multi-copy FOV, else the GT bounding box + 10 % padding.
+  # Normal mode: a plain fixed count.  Background is spread through the FOV
+  # (X, Y and the FOV Z slab) whenever one is active (acq mode, pinned ROI or
+  # multi-copy tiling, see sim_use_fov()), else over the GT bounding box + 10 %.
   # Each background detection is a fresh random position. TID numbering
   # continues from the last real TID.
   n_bg   <- 0L
   bg_pos <- NULL
   bg_rate <- max(0, as.numeric(input$sim_bg_rate %||% 5))   # traces/hour
   if (isTRUE(input$sim_bg_noise)) {
-    copies_mode <- !acq_mode && isTRUE(input$sim_multi_copy) &&
-                   !identical(input$sim_shape, "image")
-    if (use_fov) {
+    if (use_fov) {                               # real-FOV view: fill the FOV
       bg_xc <- 0; bg_yc <- 0
       bg_hx <- fov_x / 2; bg_hy <- fov_y / 2
-    } else if (copies_mode) {
-      fov_half <- max(1, as.numeric(input$sim_copies_fov %||% 2000)) / 2
-      bg_xc <- 0; bg_yc <- 0
-      bg_hx <- fov_half; bg_hy <- fov_half
-    } else {
+    } else {                                     # bare structure: its own bbox
       pad   <- 0.1
       x_rng <- range(gt$x, na.rm = TRUE); y_rng <- range(gt$y, na.rm = TRUE)
       x_pad <- diff(x_rng) * pad; y_pad <- diff(y_rng) * pad

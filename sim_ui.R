@@ -304,18 +304,13 @@ sim_ui <- fluidPage(
               tags$hr(style = "margin-top:6px; margin-bottom:6px;"),
               checkboxInput("sim_multi_copy",
                             "Multi-copy tiling", FALSE),
-              helpText("Place N independent copies of the structure at random",
-                       "positions within a square FOV."),
+              helpText("Places N copies of the structure at random positions",
+                       "in the field of view set under Display."),
               conditionalPanel("input.sim_multi_copy == true",
-                fluidRow(
-                  column(6, numericInput("sim_copies_n",
-                                         "Number of copies",
-                                         value = 5, min = 2, max = 200, step = 1)),
-                  column(6, numericInput("sim_copies_fov",
-                                         "FOV side (nm)",
-                                         value = 2000, min = 100,
-                                         max = 100000, step = 100))
-                ),
+                numericInput("sim_copies_n",
+                             "Number of copies",
+                             value = 5, min = 1, max = 200, step = 1),
+                helpText("Use 1 for a single structure in a full field of view."),
                 checkboxInput("sim_copies_rotate",
                               "Random orientation per copy", TRUE),
                 helpText("Each copy is independently rotated (full 360\u00B0).")
@@ -465,14 +460,17 @@ sim_ui <- fluidPage(
           # Field of view / ROI window - pins the plot axes to a real-camera-style
           # FOV. Always on in Acquisition mode (it also lays out the structures);
           # optional in Normal mode to preview the structure inside an ROI.
-          conditionalPanel("input.sim_mode == 'normal'",
+          conditionalPanel(
+            "input.sim_mode == 'normal' && !(input.sim_multi_copy && input.sim_shape != 'image')",
             checkboxInput("sim_view_fov",
                           "Pin axes to a field of view (ROI)", FALSE),
             helpText("Preview the structure inside a real-camera-style ROI window",
                      "instead of auto-zooming to the localizations.")
           ),
+          # Multi-copy tiling (Structure section) also lays its copies out in
+          # this FOV, so the inputs show while it is on (see sim_use_fov()).
           conditionalPanel(
-            "input.sim_view_fov == true || input.sim_mode == 'acquisition'",
+            "input.sim_view_fov == true || input.sim_mode == 'acquisition' || (input.sim_multi_copy == true && input.sim_shape != 'image')",
             fluidRow(
               column(4, numericInput("sim_fov_x", "FOV X (nm)",
                                      value = 4000, min = 10, step = 100)),
@@ -482,7 +480,9 @@ sim_ui <- fluidPage(
                                      value = 1000, min = 10, step = 100))
             ),
             helpText("Pins the plot to a real-camera-style FOV with true aspect",
-                     "ratios (Z compressed in 3D). Localizations are not cropped.")
+                     "ratios (Z compressed in 3D). Localizations are not cropped."),
+            helpText("FOV Z is the axial depth of the acquisition volume.",
+                     "Background TIDs in 3D fill this whole depth.")
           ),
 
           tags$hr(style = "margin:6px 0;"),
@@ -600,10 +600,11 @@ sim_ui <- fluidPage(
               helpText("Total background TIDs = rate × duration; longer runs",
                        "accumulate more non-specific traces across the FOV.")
             ),
-            helpText("Spread uniformly across the field of view when an ROI is",
-                     "pinned (Display → Pin axes to a FOV), otherwise across the",
-                     "structure's area. Models non-specific binding or",
-                     "autofluorescence.")
+            helpText("Spread uniformly through the field of view (X, Y and Z)",
+                     "whenever one is active: Acquisition mode, Multi-copy",
+                     "tiling, or Display → Pin axes to a field of view. Without",
+                     "a field of view they cover the structure's area. Models",
+                     "non-specific binding or autofluorescence.")
           )
           ),  # /Localization precision (collapsible)
 

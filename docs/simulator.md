@@ -9,11 +9,13 @@ Companions: [simulation_module.md](simulation_module.md) (the diffusion simulato
 
 ## 0. What the simulator is for
 
-MINFLUX localizes with an **excitation doughnut**: the molecule is found by minimising fluorescence at
+MINFLUX localizes with an **excitation doughnut**: the molecule is found by minimizing fluorescence at
 the doughnut zero, and each *trace* (`tid`) is one molecule held and re-localized many times. A trace
 therefore comes out as a **point cloud**, and the cloud width sets the achievable resolution.
 
-The simulator exists to answer, forward:
+How to interpret your set of point clouds can become a challenge, as fluorophore displacement to a real molecule, becomes more clear using MINFLUX. Here, labeling strategies that produce more traces per molecule (i.e. antibody-antibody complex), while the structure may be unknown, and so may the ideal acquisition time (for how long should I run the MINFLUX to see the desired structure). This simulator module asks two things:
+
+> *"If my structure looks like **X**, how could MINFLUX data look, if I label it with **Y** or **Z** labeling strategy. 
 
 > *"If my structure looks like **X** and I label it with **Y**, how much acquisition time do I need
 > before the structure is resolved?"*
@@ -24,15 +26,12 @@ through the app's own analysis. Two independent simulators live in the tab:
 
 | Sub-tab | What it simulates | Status |
 |---|---|---|
-| **SMLM** (Phase 1) | Static structures → labels → traces → localization point clouds; plus an acquisition-timeline model | Production tool; fidelity gaps in §7 |
-| **Diffusion / Tracking** (Phase 2) | Brownian motion on a cell geometry, sampled the MINFLUX way | MINFLUX-faithful; see [simulation_module.md](simulation_module.md) |
-
-Phase 2 is the **reference implementation** for MINFLUX sampling fidelity. Where Phase 1 and Phase 2
-disagree about how MINFLUX works, Phase 2 is right.
+| **SMLM** | Static structures → labels → traces → localization point clouds; plus an acquisition-timeline model | Production tool; fidelity gaps in §7 |
+| **Diffusion / Tracking** | Brownian motion on a cell geometry, sampled the MINFLUX way | MINFLUX-faithful; see [simulation_module.md](simulation_module.md) |
 
 ---
 
-## 1. Phase 1: the SMLM generative pipeline
+## 1. The SMLM generative pipeline
 
 One pass of `sim_result()` ([`server/sim/02_smlm_simulation.R`](../server/sim/02_smlm_simulation.R)) runs seven stages. Each is a
 separate, inspectable model; understanding which stage a parameter acts on is most of understanding
@@ -56,7 +55,7 @@ the tab.
 
 ### 1.1 Ground truth (stage 1)
 
-Nine generators, all centred on the origin, 2D or 3D
+Nine generators, all centered on the origin, 2D or 3D
 ([`R/sim_structures.R`](../R/sim_structures.R)): cluster, ring, arc, double ring, ellipse/ellipsoid,
 hollow sphere, filament (with optional helical twist and random-walk lateral curl), oligomeric ring
 stack, and **image-guided** (`gen_from_image`) which samples molecule positions with probability
@@ -74,8 +73,10 @@ This is the "Structure-aware label direction" toggle (`sim_ldir_aware`). It matt
 linker on a 10 nm-radius ring blurs the ring both inward and outward and fills the lumen; a radial one
 inflates the apparent radius instead. Both are real, for different labels.
 
-**Multi-copy** places N independently rotated copies at random positions in a tile
-(in `sim_result()`, [`server/sim/02_smlm_simulation.R`](../server/sim/02_smlm_simulation.R)). Copy 1 is deliberately kept near the origin
+**Multi-copy** places N independently rotated copies at random positions in the shared X×Y field of
+view (`sim_fov_x/y`, the same FOV as Display → Pin axes and Acquisition mode; in `sim_result()`,
+[`server/sim/02_smlm_simulation.R`](../server/sim/02_smlm_simulation.R)). N = 1 gives a single
+structure in a full FOV. Copy 1 is deliberately kept near the origin
 (±50 nm) because a real ROI is usually centred on a feature. Per-copy rotation also rotates the
 `ldir` vectors and the per-copy structure centre, so the label-direction model survives the copy.
 
@@ -290,8 +291,11 @@ fluorophore and scatters that many points around it:
 
 ### 1.6 Background (stage 6)
 
-Uniform random positions over the FOV (or the multi-copy tile, or the GT bounding box + 10 %), each
-generating its own trace. Count is a fixed number in Normal mode, and `bg_rate × duration` in
+Uniform random positions through the FOV whenever one is active (Acquisition mode, multi-copy
+tiling, or a pinned ROI), otherwise over the GT bounding box + 10 %. In 3D the FOV case fills the
+whole `sim_fov_z` slab centred on z = 0, modelling the fixed axial depth of a real MINFLUX
+acquisition volume; without a FOV, Z follows the structure's extent. Each position generates its
+own trace. Count is a fixed number in Normal mode, and `bg_rate × duration` in
 Acquisition mode so longer runs accumulate more non-specific TIDs. Background TIDs are numbered above
 all real TIDs and carry `mol_id = NA`, so scoring excludes them.
 
@@ -438,7 +442,7 @@ with Airy encircled-energy collection efficiency `1 − J₀(v)² − J₁(v)²`
 reproduces the real pinhole trade-off (closing it sharpens and sections but costs photons). Rendered
 from the **unique fluorophore pool**, so a re-detected molecule is drawn at its physical brightness. Poisson shot noise on top.
 
-## 6. Phase 2: Diffusion / Tracking, in one paragraph
+## 6. Diffusion / Tracking
 
 Brownian motion on a sphere / rod / ellipsoid / membrane plane / unbounded volume, surface (2 DOF) or
 volume (3 DOF), with free / OU-confined / directed / two-state motion, sampled through a MINFLUX

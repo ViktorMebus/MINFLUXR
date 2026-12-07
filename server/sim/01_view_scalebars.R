@@ -8,9 +8,9 @@
 ##
 ## INTERFACE (generated: Rscript tools/server_map.R --headers; do not edit by hand)
 ##   DEFINES for other parts:
-##     sim_axis_x_span, sim_diff_full, sim_diff_ready, sim_diff_x_span,
-##     sim_full_x_span, sim_plot_ready, sim_push_diff_scale_bar,
-##     sim_push_scale_bar, sim_use_fov
+##     sim_axis_x_span, sim_copies_mode, sim_diff_full, sim_diff_ready,
+##     sim_diff_x_span, sim_full_x_span, sim_plot_ready,
+##     sim_push_diff_scale_bar, sim_push_scale_bar, sim_use_fov
 ##   READS from other parts:
 ##     02_smlm_simulation: sim_result
 ## END INTERFACE
@@ -30,13 +30,25 @@ sim_axis_x_span <- reactiveVal(NULL)
 sim_plot_ready <- reactiveVal(FALSE)
 sim_diff_ready <- reactiveVal(FALSE)
 
-# Single source of truth: is the FOV / ROI window active?  TRUE in Acquisition
-# mode, or in Normal mode when the user pins an ROI ("Pin axes to a FOV").
-# Used everywhere the FOV matters - axis pinning, background spread, and the
-# confocal window - so they can never disagree.
+# GOAL: single source of truth for "is the FOV / ROI window active?".
+# TRUE in Acquisition mode, in Normal mode when the user pins an ROI ("Pin axes
+# to a FOV"), and in Normal mode when Multi-copy tiling is on (the copies are
+# laid out in this same FOV, so tiling IS a real-FOV view).  Used everywhere the
+# FOV matters - copy placement, axis pinning, background spread in X/Y/Z, and
+# the confocal window - so they can never disagree.
 sim_use_fov <- function() {
-  identical(input$sim_mode %||% "normal", "acquisition") ||
-    isTRUE(input$sim_view_fov)
+  identical(input$sim_mode %||% "normal", "acquisition") ||   # acq: always a FOV
+    isTRUE(input$sim_view_fov) ||                              # Normal: pinned ROI
+    sim_copies_mode()                                          # Normal: multi-copy
+}
+
+# GOAL: is Normal-mode Multi-copy tiling in effect?  The checkbox keeps its
+# value while hidden (Acquisition mode, image shape), so the visible-state
+# conditions are re-checked here instead of trusting the raw input.
+sim_copies_mode <- function() {
+  identical(input$sim_mode %||% "normal", "normal") &&   # tiling is Normal-only
+    isTRUE(input$sim_multi_copy) &&                      # user switched it on
+    !identical(input$sim_shape, "image")                 # image already fills a FOV
 }
 
 # Full-view x-span: the FOV X when the FOV is active, else the data extent.
