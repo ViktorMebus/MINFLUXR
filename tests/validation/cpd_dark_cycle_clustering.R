@@ -9,7 +9,7 @@
 ## along the track, (c) the same number of dark cycles sits in the last third of
 ## the track, as when a dye dims before bleaching. Simulated data only.
 ##
-## Result of 2026-11-16 (200 tracks each):
+## Result (200 tracks each):
 ##      D  sigma  noise share   no gaps   spread   late
 ##     20    3       0.70        0.125    0.090   0.290
 ##     20    6       0.90        0.105    0.130   0.590

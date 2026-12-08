@@ -52,7 +52,7 @@ test_that("OLSF blur term recovers sigma from the MSD intercept", {
   expect_lt(f0$sigma_loc / sig, 0.9)                        # R = 0 reads ~4.0 nm at the physical R
 })
 
-# CLAIM (§I-B.4, fixed 2026-09-17): JDD D is noise- and blur-corrected in both modes.
+# CLAIM (§I-B.4): JDD D is noise- and blur-corrected in both modes.
 test_that("JDD recovers D with blur, single-cycle and pooled", {
   skip_if_not_slow()
   for (D in c(50, 1000)) {
@@ -65,7 +65,7 @@ test_that("JDD recovers D with blur, single-cycle and pooled", {
   }
 })
 
-# CLAIM (§I-B.9, fixed 2026-09-17): the D-map is unbiased on a uniform blurred field.
+# CLAIM (§I-B.9): the D-map is unbiased on a uniform blurred field.
 test_that("D-map recovers a uniform D with blur", {
   skip_if_not_slow()
   df <- .free_tracks(215, n_tracks = 300, seed = 6)

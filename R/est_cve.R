@@ -4,8 +4,7 @@
 ##
 ## PURPOSE
 ##   The core of the Tracking tab's "Data Quality & Calibration" panel as pure
-##   functions. Moved out of trk_cve_bundle() on 2026-09-17 (publication audit
-##   C1). The server still builds the diagnostics around it (continuity, per-track
+##   functions. The server builds the diagnostics around it (continuity, per-track
 ##   σ, linking QC, photon/mobility coupling) from the step arrays it computes.
 ##
 ## WHAT LIVES HERE
@@ -77,9 +76,8 @@ cve_core <- function(dx, dy, dz, dt, integ_step, has_z = FALSE, t_c = NA_real_,
   # path over that window. Vestergaard's CVE then reads
   #     sigma^2 = R*<dx^2> + (2R - 1)*cov1        (D is blur-INDEPENDENT)
   # with R = t_collect/(6*dt). R = 0 is the instantaneous-exposure special case,
-  # where it collapses to sigma^2 = -cov1 - which is what this used to compute,
-  # and it under-reports sigma by ~3x on real tracking data (1.5 vs 4.1 nm on the
-  # tracking test files). Collection spans the cycle t_c out of a step dt = t_c + SW, so
+  # where it collapses to sigma^2 = -cov1, which under-reports sigma severalfold
+  # on blurred tracking data. Collection spans the cycle t_c out of a step dt = t_c + SW, so
   # R = t_c/(6*dt); a full-cycle window at SW = 0 gives the familiar 1/6.
   dt_int  <- mean(dt[integ_step], na.rm = TRUE)
   # R depends on WHEN the photons that make up a localization are collected inside

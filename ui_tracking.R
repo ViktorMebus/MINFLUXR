@@ -1270,7 +1270,8 @@ tracking_ui <- fluidPage(
             "Turn-angle distribution and velocity autocorrelation against an isotropic-Brownian null (Burov et al. 2013).",
             HTML("The autocorrelation is binned by <b>elapsed time</b>, so a skipped cycle lands in the right bin, and both use only steps with few dark cycles."),
             tagList("Read the curves pooled across tracks. A small negative value at the first lag is the ",
-                    sigloc(), " signature and appears in free data too."),
+                    sigloc(), " signature and appears in free data too. At low photon limits the TCP pattern can make ",
+                    "some step directions more frequent (Vogler et al. 2025); the step-direction plot tests for this."),
             use_for = HTML("Detecting persistent direction, or a tendency to turn back, in the steps of a population."),
             next_steps = HTML("Download the angle data. For transport events within single tracks, go to Speed &amp; Transport.")),
           checkboxInput("trk_show_dir", "Enable directionality analysis", FALSE),
@@ -1296,6 +1297,10 @@ tracking_ui <- fluidPage(
             helpText(style = "font-size:0.82em; color:#666;",
               "Positive and slowly decaying: directed. A small first-lag dip, then about zero: Brownian."),
             uiOutput("trk_dir_summary"),
+            plotlyOutput("trk_dir_polar_plot", height = "320px"),
+            helpText(style = "font-size:0.82em; color:#666;",
+              "Absolute step directions. Isotropic motion fills the dotted circle evenly; lobes along the pattern axes come from the TCP."),
+            uiOutput("trk_dir_symmetry_summary"),
            uiOutput("trk_dir_sigma_used")
           )
         )
@@ -1628,7 +1633,7 @@ tracking_ui <- fluidPage(
             tags$tr(tags$td(style="padding:1px 14px 1px 0; vertical-align:top; color:#666;", tags$b("Change-point")),
                     tags$td("Killick, Fearnhead & Eckley 2012 (PELT), on log(r²/Δt)")),
             tags$tr(tags$td(style="padding:1px 14px 1px 0; vertical-align:top; color:#666;", tags$b(HTML("D<sub>max</sub> ceiling"))),
-                    tags$td("Vogler et al. 2025 (Commun. Biol.); SimuFLUX (Marin & Ries 2025)")),
+                    tags$td("Vogler et al. 2025 (Commun. Biol.); SimuFLUX (Marin & Ries 2026)")),
             tags$tr(tags$td(style="padding:1px 14px 1px 0; vertical-align:top; color:#666;", tags$b("Anomalous α")),
                     tags$td("Metzler et al. 2014; short-track caveats per Kepten et al. 2015 (ensemble estimate)"))
           ),

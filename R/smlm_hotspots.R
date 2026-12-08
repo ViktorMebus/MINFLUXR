@@ -200,7 +200,7 @@ compute_dispersion_index <- function(pts, quadrat_nm = 250, use_3d = FALSE,
   q <- max(1, as.numeric(quadrat_nm))
   d <- ncol(m)
 
-  # WHOLE QUADRATS ONLY (fixed 2026-09-17). With a support mask, count only the
+  # WHOLE QUADRATS ONLY. With a support mask, count only the
   # quadrats that lie entirely inside the footprint, empty ones included. Edge
   # quadrats that are partly outside have a smaller expected count, which adds
   # variance that is not clustering; the excess grows with density and with the
@@ -295,9 +295,9 @@ compute_dispersion_index <- function(pts, quadrat_nm = 250, use_3d = FALSE,
 #
 # WHAT IT DOES NOT FIX
 #   Cluster COUNT is still not comparable and neither is the fraction of units in a
-#   cluster - on real data that fraction reached 31% in a control cell, because at
-#   low density the calibrated eps grows large enough to sweep up diffuse
-#   background. The statistic that survived was the SIZE OF THE LARGEST focus.
+#   cluster: at low density the calibrated eps grows large enough to sweep up
+#   diffuse background, so that fraction can be high in a cell without clustering.
+#   The size of the largest focus is the statistic to compare.
 #
 # ARGUMENTS
 #   pts         : data.frame with x, y (and z when use_3d)
@@ -359,7 +359,7 @@ calibrate_dbscan_eps <- function(pts, support = NULL, minPts = 5L,
   }, numeric(1))
 
   ok <- is.finite(frac) & frac <= target_frac
-  # BELOW THE GRID FLOOR (fixed 2026-09-17). In a dense cell even the smallest grid
+  # BELOW THE GRID FLOOR. In a dense cell even the smallest grid
   # eps clusters random units above the target: a CSR rod with 5000 units failed
   # to calibrate in 20/20 runs and then put 31% of random units "in foci". Step
   # the eps down by 20% at a time (to ~1/12 of the floor, 11 more rungs) until the
@@ -382,7 +382,7 @@ calibrate_dbscan_eps <- function(pts, support = NULL, minPts = 5L,
   hit_floor <- !any(ok)
   eps <- if (hit_floor) min(eps_grid) else max(eps_grid[ok])
 
-  # NULL FOR THE HEADLINE METRIC (added 2026-09-17). The largest focus found in a
+  # NULL FOR THE HEADLINE METRIC. The largest focus found in a
   # RANDOM pattern at the calibrated eps grows with density (CSR in a filled frame:
   # mean 2.7 units at 200 units per cell, 9.4 at 5000), so a raw max_focus_n
   # compared across cells of different density is confounded. Record this cell's
@@ -524,19 +524,13 @@ csr_cv_local_density <- function(k) {
 # GOAL
 #   The row that the comparison table and the metric-versus-density plot both read.
 #
-# WHICH COLUMNS TO TRUST, MEASURED
-#   On the membrane-protein pair (4 control against 6 self-associating cells, whose
-#   densities were NOT significantly different, rank-sum p = 0.92) the columns with
-#   completely non-overlapping ranges, ranked by how significant condition stayed
-#   after regressing out log density, were:
-#     max_focus_n (p 0.0005) > cv_local (0.0007) > enh_q90 (0.0025) >
-#     vmr (0.0030) > frac_above (0.0057).
-#   `cv_ratio` is `cv_local` divided by a constant that depends only on k, so it
-#   ranks identically; it exists to be readable, not to add information. On that
-#   data cond01 ran 1.6-2.4x random and cond02 3.6-6.8x.
-#   `nn_med` and `clark_evans` are carried in the same row deliberately, so the
-#   table shows the two that FAILED next to the ones that worked rather than
-#   quietly omitting them.
+# WHICH COLUMNS TO READ
+#   The tail metrics (max_focus_n, cv_local, enh_q90, vmr, frac_above) describe
+#   local enhancement and should be compared after accounting for density (the
+#   metric-versus-density plot). `cv_ratio` is `cv_local` divided by a constant
+#   that depends only on k, so it ranks identically; it is there for readability.
+#   `nn_med` and `clark_evans` are carried in the same row on purpose: both track
+#   labelling density, so they are shown beside the tail metrics as a reference.
 #
 # ARGUMENTS
 #   pts        : one row per unit (from unit_centroids())

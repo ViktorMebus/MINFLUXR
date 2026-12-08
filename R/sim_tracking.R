@@ -19,8 +19,6 @@
 # GOAL: increments for fractional Brownian motion, the standard model of
 # ANOMALOUS diffusion. Successive increments are correlated (anti-correlated for
 # H < 0.5), which makes MSD grow as t^alpha with alpha = 2H instead of t^1.
-# A cell-wall protein in a crowded peptidoglycan mesh is subdiffusive: the the tracking test data
-# files measure alpha ~ 0.78.
 # n: number of increments. H: Hurst exponent (alpha/2), 0 < H < 1.
 # returns: numeric(n), unit variance per increment, correlated.
 # Exact via circulant embedding; falls back to white noise at H = 0.5 (Brownian).

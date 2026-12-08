@@ -40,11 +40,10 @@
 #   i.e. diffusion, motion blur (trk_blur()) and the noise of both localizations.
 #   D is therefore noise- and blur-corrected by construction.
 #
-# WHAT CHANGED AND WHY (2026-09-17)
-#   The old version fitted a per-step matrix by Baum-Welch and counted switches
-#   along the Viterbi path. Path counting absorbs short dwells: on simulated data
-#   with dwells of 10 / 20 ms it read 15.6 / 30.2 ms (+50%), while this MLE read
-#   9.9 / 18.8 ms. The Viterbi path is still computed, but ONLY to colour tracks
+# WHY THE RATES COME FROM THE LIKELIHOOD
+#   Counting switches along the Viterbi path absorbs short dwells: on simulated
+#   data with dwells of 10 / 20 ms it reads 15.6 / 30.2 ms (+50%), while this MLE
+#   reads 9.9 / 18.8 ms. The Viterbi path is still computed, but ONLY to colour tracks
 #   and to feed the per-state MSD.
 #
 # OBJECTS IT CALLS (inputs)
@@ -191,8 +190,7 @@ hmm_bundle <- eventReactive(input$trk_hmm_run, {
     stringsAsFactors = FALSE)
   # Two states with the same D differ only in how long they last: the model is
   # describing a non-exponential dwell distribution of ONE diffusivity, not a
-  # separate state. Seen on the tracking test file at K = 3 (D 0.026 / 0.026 / 0.49 µm²/s,
-  # dwells 17 / 0.26 / 0.17 ms). Flag adjacent states within 5% of each other.
+  # separate state. Flag adjacent states within 5% of each other.
   same_D <- rep(FALSE, K)
   for (k in seq_len(K - 1L)) if (abs(fit$D[k + 1L] / fit$D[k] - 1) < 0.05) same_D[c(k, k + 1L)] <- TRUE
   resolv$same_D <- same_D

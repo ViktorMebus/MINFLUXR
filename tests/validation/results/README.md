@@ -45,7 +45,7 @@ truth. Counting dwells along the decoded path reads them long at every dwell tim
 
 ## Scripts that run on real acquisitions
 
-`fiducial_labelled.R`, `hotspot_realdata_recheck.R` and `hmm_real_tracking*.R` apply the methods to
+`fiducial_labelled.R` and `hmm_real_tracking*.R` apply the methods to
 real MINFLUX files. The acquisitions are not part of the repository, and neither are these scripts'
 results. They take their input from an environment variable:
 

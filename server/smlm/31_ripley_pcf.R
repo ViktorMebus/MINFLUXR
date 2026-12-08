@@ -823,12 +823,9 @@ output$pcf_plot <- renderPlotly(build_pcf_plot_fig())
 ## across cells - the only thing that says whether a between-condition difference is
 ## bigger than the between-cell variability.
 ##
-## Measured on the four real a real imaging file acquisitions (mean g over 30-300 nm, common r grid):
-## cond01 1.24 / 1.50, cond02 2.31 / 4.38. Between-condition 2.44x against a
-## within-condition spread of 1.21x and 1.89x, and no overlap - so averaging is
-## justified there. But at r = 20 nm the two cond02 files read 5.03 and 14.32, so the
-## MEAN CURVE (9.68) describes neither: read strengths and sizes off the per-file
-## rows, and use the group row only for the comparison.
+## Files of one condition can differ several-fold at short r, and then the MEAN
+## CURVE describes none of them: read strengths and sizes off the per-file rows,
+## and use the group row only for the comparison between conditions.
 output$pcf_summary <- renderUI({
   res <- pcf_results()
   if (is.null(res) || !nrow(res)) return(NULL)

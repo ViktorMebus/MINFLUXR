@@ -4,9 +4,8 @@
 ##
 ## PURPOSE
 ##   The estimator behind the Tracking tab's "Track Segmentation (Change-Point +
-##   GMM)" panel, as pure functions. Moved out of tracking_server() on 2026-09-17
-##   (publication audit C1); cpd_segments_rv() / cpd_gmm_rv() now only gather
-##   inputs and call these.
+##   GMM)" panel, as pure functions. cpd_segments_rv() / cpd_gmm_rv() in the
+##   server only gather inputs and call these.
 ##
 ## METHOD
 ##   Per track, the signal log(r²/Δt) (local log-diffusivity, already Δt-aware) is
@@ -18,7 +17,7 @@
 ##   The pooled per-segment log10 D is then fitted with a BIC-selected Gaussian
 ##   mixture (mclust, model "V").
 ##
-## KNOWN LIMITS (measured 2026-09-17, methods doc §I-B.3)
+## KNOWN LIMITS (measured on simulated tracks, methods doc §I-B.3)
 ##   - Scaled PELT still cuts 3-9% of single-state 2D tracks.
 ##   - The mixture treats every segment as equally precise, so segments of very
 ##     different lengths from ONE population can return two components. The

@@ -1,4 +1,4 @@
-## Diagnostic: is the fast switching on the tracking test file produced by dark-cycle steps?
+## Diagnostic: can dark-cycle steps produce apparent fast state switching in the HMM?
 ## Fits K = 2 using single-cycle steps only (tracks split at every dark cycle), after
 ## tabulating mean r2 by cycles per step (the compression that would fake a slow state).
 ## RUN  Rscript tests/validation/hmm_real_tracking_integrated.R > tests/validation/results/hmm_real_tracking_integrated.log

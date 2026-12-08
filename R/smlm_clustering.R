@@ -396,15 +396,12 @@ link_complete_threshold <- function(M, thr, max_comp = 2000L) {
 #   cluster. That matches the merge-only rule: de-blinking never removes a
 #   molecule (see deblink_assign_singletons).
 #
-# COMPLETE LINKAGE IS THE DEFAULT (measured on a real imaging file, 2026-08-09)
+# COMPLETE LINKAGE IS THE DEFAULT
 #   Single linkage merges through chains, so a group's diameter is not bounded
-#   by `thr`. That is visible in the real data without any ground truth - on
-#   250218 imaging file A at k = 2.5 (thr = 15.2 nm) single linkage produces a
-#   group spanning 27.5 nm, 1.8x the threshold and 4.5 sigma across; at k = 5 it
-#   spans 73.2 nm. Complete linkage caps the diameter at `thr` by construction
-#   (15.1 nm and 30.1 nm for the same two settings).
+#   by `thr`: on imaging data it can produce groups several times wider than the
+#   threshold. Complete linkage caps the diameter at `thr` by construction.
 #
-#   Semi-synthetic ground truth built ON that file's own point cloud (real
+#   Semi-synthetic ground truth built on a measured point cloud (real
 #   per-trace residuals, real molecule positions, 50% of molecules given a
 #   second blink), best F1 over k:
 #
@@ -426,9 +423,9 @@ link_complete_threshold <- function(M, thr, max_comp = 2000L) {
 #   w       : optional per-axis de-blink weights, same metric as everything else
 #   linkage : "complete" - every member within thr of every other. The only
 #             behaviour the app offers; there is no UI control for this.
-#             "single" is the historical chain-through-neighbours rule, kept
-#             REACHABLE FROM CODE ONLY so analyses run before 2026-08-09 can be
-#             reproduced exactly. It lost to complete linkage at every motion
+#             "single" is the chain-through-neighbours rule of earlier versions,
+#             kept REACHABLE FROM CODE ONLY so those analyses can be reproduced
+#             exactly. It lost to complete linkage at every motion
 #             level tested (table above) - do not re-expose it.
 #
 # RETURNS  integer cluster id per ROW of sub_df, all > 0.

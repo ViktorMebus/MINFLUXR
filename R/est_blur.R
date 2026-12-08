@@ -23,21 +23,21 @@
 ##   between vertices (t_EOD ~ 5 us), the CFR centre dwell and the re-centring
 ##   overhead (t_REP ~ 20 us) (Vogler et al. 2025, Eq. 4-7). The TCP diameter L
 ##   does not enter: simulated with a MINFLUX estimator at L = 50, 101 and 302 nm
-##   and D = 0.2 and 2 um^2/s, R stayed at 0.084-0.095 (private audit, 2026-09-28).
+##   and D = 0.2 and 2 um^2/s, R stayed at 0.084-0.095.
 ##
 ## THE MINFLUX-SPECIFIC PART
 ##   A vertex only senses the displacement along its own direction, so the linear
 ##   MINFLUX estimator weights vertex i by u_ia^2 on axis a (hexagon, x: 1, 1/4, 1/4,
 ##   1, 1/4, 1/4; y: 0, 3/4, 3/4, 0, 3/4, 3/4). R therefore differs per axis and
 ##   depends on the order the vertices are visited, which is taken as angular order.
-##   For the GP67H sequence (hexagon, 100 us dwell, CFR on, 203 us step) this gives
+##   For a hexagon sequence with 100 us dwell, CFR on and a 203 us step this gives
 ##   x 0.103 / y 0.097 per step, against 0.096 / 0.097 from a full simulation of
 ##   photon counts and the estimator.
 ##
 ## WHY NOT THE CONSTANT 1/6.2
 ##   MinSpt (Vogler et al.) passes R = 1/6.2 of the cycle, cited to Schmidt et al.
 ##   2020 with a question mark; that paper gives no blur coefficient, and no MINFLUX
-##   sequence field sets one. On the GP67H timing it is 0.152 per step, ~50% above
+##   sequence field sets one. On that hexagon timing it is 0.152 per step, ~50% above
 ##   the value the timing gives, and made single-step D read 15-17% high on
 ##   simulated undamped tracks. The timing model reads within 2-3%.
 ##

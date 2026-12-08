@@ -620,7 +620,7 @@ compute_pcf <- function(x, y, z = NULL, r_seq = NULL, use_3d = FALSE,
 ## interpretive tool, superseding an explicit edge correction.
 ## `support`: when supplied, the CSR patterns are drawn uniformly ON THE SUPPORT
 ## instead of in the bounding box, and the estimators use the support measure. This
-## is the mask-aware randomization the 2026-07-30 audit flagged as outstanding: a
+## is the mask-aware randomization: a
 ## box-CSR null puts simulated points where the sample never was, so it under-states
 ## how clustered a random pattern INSIDE the cell already looks, and the observed
 ## curve leaves the band too easily.
@@ -719,7 +719,7 @@ compute_ripley_envelope <- function(n, window_ranges, r_seq, use_3d = FALSE,
                                  use_3d = is3d)
   }
 
-  # WHY THE NULL IS NOT RE-ESTIMATED PER SIMULATION (tried and rejected 2026-09-17).
+  # WHY THE NULL IS NOT RE-ESTIMATED PER SIMULATION (tried and rejected).
   # The observed points occupy the CELL, while a simulated pattern is confined to the
   # estimated footprint, which is smaller (see debias_support_window). Re-estimating
   # each simulation's area from its own points makes the mismatch worse, not better:
@@ -749,8 +749,8 @@ compute_ripley_envelope <- function(n, window_ranges, r_seq, use_3d = FALSE,
         p2 <- .shift_channel(pts2, window_ranges, support, min_shift, is3d)
         shift_fallbacks <- shift_fallbacks + isTRUE(attr(p2, "fallback"))
       } else p2 <- gen(n2)
-      # edge_correct passed through (fixed 2026-09-17): the default TRUE here made
-      # the envelope edge-corrected even when the observed curve was not.
+      # edge_correct is passed through, so the envelope is edge-corrected exactly
+      # when the observed curve is.
       cv <- compute_ripley_L12(p1$x, p1$y, p1$z, p2$x, p2$y, p2$z,
                                r_seq = r_seq, use_3d = is3d,
                                max_subsample = cap, window_ranges = window_ranges,
@@ -784,7 +784,7 @@ compute_ripley_envelope <- function(n, window_ranges, r_seq, use_3d = FALSE,
   lo <- apply(mat, 1, stats::quantile, probs = probs[1], na.rm = TRUE)
   hi <- apply(mat, 1, stats::quantile, probs = probs[2], na.rm = TRUE)
 
-  # ── GLOBAL ENVELOPE (added 2026-09-17) ──────────────────────────────────────
+  # ── GLOBAL ENVELOPE ─────────────────────────────────────────────────────────
   # The band above is POINTWISE: it holds at each r separately, so reading
   # "the curve leaves the band ANYWHERE" over 40 radii is not a 5% test. Measured
   # on CSR in an L-shaped cell with the true window, random data left the pointwise
@@ -880,7 +880,7 @@ envelope_global_p <- function(env, obs) {
 ##                 placement. It is NOT the Costes et al. 2004 test (theirs preserves
 ##                 the randomized channel's autocorrelation by block randomization).
 ##
-## ⚠ CALIBRATION - measured, not assumed (2026-07-30). Simulated 30× per scenario,
+## ⚠ CALIBRATION - measured, not assumed. Simulated 30× per scenario,
 ## independent placement (truth = NOT co-localized), so a calibrated test should
 ## reject at p<0.05 about 5% of the time:
 ##   • Channels clustered but spread over the WHOLE window:
@@ -892,14 +892,14 @@ envelope_global_p <- function(env, obs) {
 ## random-shift default is only a PARTIAL fix: wrapping Ch2 moves it outside the cell,
 ## so the null still contrasts "Ch2 inside the cell" with "Ch2 partly outside it". The
 ## root cause is that BOTH nulls randomize over the bounding box rather than over the
-## actual support (the cell mask). Until randomization is mask-aware, treat a low
-## p-value here as WEAK evidence whenever the signal does not fill the field, and get
-## significance from g12(r) against its CSR envelope instead. Power is not the problem:
+## actual support (the cell mask). Without a support, treat a low p-value here as
+## WEAK evidence whenever the signal does not fill the field, and get significance
+## from g12(r) against its CSR envelope instead. Power is not the problem:
 ## on a genuinely co-localized positive control the shift null fired 10/10, median
 ## p = 0.02.
 ## `support`: when supplied, BOTH nulls randomize over the sample support instead of
-## the bounding box. This is the fix the 2026-07-30 audit named as outstanding - it
-## measured 53% (shift) and 93% (CSR) false-positive rates when both channels shared
+## the bounding box. Without it the calibration above measured 53% (shift) and 93%
+## (CSR) false-positive rates when both channels shared
 ## one cell inside a larger window, because a box-randomized Ch2 gets scattered into
 ## regions where no sample exists, decorrelating it far more than a real
 ## rearrangement inside the cell would. See the measured post-fix rates in

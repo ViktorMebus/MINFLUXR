@@ -8,7 +8,7 @@
 
 # Shared trackable-diffusion ceiling (D_max) estimate, backing the D_max panel.
 # Above ~D_max the MINFLUX localization loop can no longer keep the doughnut centred,
-# so D is systematically UNDER-estimated (Vogler et al. 2025; SimuFLUX, Marin & Ries 2025).
+# so D is systematically UNDER-estimated (Vogler et al. 2025; SimuFLUX, Marin & Ries 2026).
 #
 # WHICH L THIS IS. L_TCP is the diameter of the FINAL iteration - the one that is
 # reiterated continuously while tracking - because that is the pattern the particle

@@ -1,12 +1,12 @@
 # Motion-blur coefficient R from the sequence timing (R/est_blur.R).
 source(file.path(.repo_root, "R/est_blur.R"))
 
-# GP67H tracking sequence: hexagon, 100 us dwell, CFR centre 16 us, step 202.9 us.
+# A standard 2D tracking sequence: hexagon, 100 us dwell, CFR centre 16 us, step 202.9 us.
 .gp_R <- function(...) blur_R_step(0.2029, 0.100, pattern = "hexagon", cfr = TRUE, ctr_factor = 0.16, ...)
 
 # CLAIM (est_blur.R): the timeline model reproduces the per-axis values of the
 # MINFLUX projection model (x 0.103, y 0.097) and the equal-weight staircase (0.106).
-test_that("blur_R_step reproduces the per-axis values for the GP67H sequence", {
+test_that("blur_R_step reproduces the per-axis values for a hexagon tracking sequence", {
   b <- .gp_R()
   expect_equal(unname(b$R_axis["x"]), 0.103, tolerance = 0.005)
   expect_equal(unname(b$R_axis["y"]), 0.097, tolerance = 0.005)

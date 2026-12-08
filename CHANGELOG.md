@@ -7,6 +7,18 @@ while the app is below 1.0 the panel layout and the settings JSON may still chan
 
 No change to any existing analysis method or result.
 
+- **Directionality: step directions are tested against the TCP pattern.** At low photon limits the
+  pattern can make some step directions more frequent (Vogler et al. 2025). A polar histogram of the
+  absolute step directions and a test for the pattern's symmetry (6-fold for hexagon and triangle,
+  4-fold for square, against randomly rotated tracks) now sit below the turn-angle plots. Method in
+  `docs/MINFLUX_analysis_methods.md` §I-B.7.
+- **Documentation checked against the MINFLUX literature.** A new section (methods document Part II
+  §1a) states what an exported position is and what σ_loc leaves out (linkage error, instrument
+  instability, flicker, multiple emitters, background). The tracking precision range now covers
+  diffusion tracking at low photon limits, the trackable-D ceiling follows SimuFLUX (2.5 µm²/s for a
+  standard sequence), and the user guide describes CFR as measured per localization.
+- Equations in `docs/sigma_loc_model.md` §2.4 render on GitHub.
+
 - **Single Cluster Analysis:** with shape fitting on, the fitted shape's centre is shown as a marker in
   every view (hidden with the other centre markers, or by its legend entry). In the counts-per-shell
   plot, each reference is drawn as its average count, a flat step over each bin, with the range of 95%

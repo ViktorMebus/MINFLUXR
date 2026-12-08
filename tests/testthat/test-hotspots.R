@@ -13,7 +13,7 @@ suppressMessages(suppressWarnings(source(file.path(.repo_root, "packages.R"))))
   out <- out[seq_len(n), ]; out$z <- 0; out
 }
 
-# CLAIM (fixed 2026-09-17): whole-quadrat VMR reads ~1 on CSR in a narrow footprint
+# CLAIM: whole-quadrat VMR reads ~1 on CSR in a narrow footprint
 # at any density; the edge-quadrat version read 2.56 at 5000 units in a 2 x 8 µm rod.
 test_that("dispersion index is ~1 on CSR in a narrow rod, sparse and dense", {
   skip_if_not_slow()
@@ -26,7 +26,7 @@ test_that("dispersion index is ~1 on CSR in a narrow rod, sparse and dense", {
   }
 })
 
-# CLAIM (fixed 2026-09-17): eps calibration converges in dense cells (the grid is
+# CLAIM: eps calibration converges in dense cells (the grid is
 # extended below 40 nm) and keeps random units out of foci; the largest focus
 # relative to the cell's own random 95th percentile stays near or below 1.
 test_that("eps calibration converges on a dense CSR rod and the focus ratio reads chance", {

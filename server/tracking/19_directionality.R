@@ -113,6 +113,91 @@ dir_bundle <- eventReactive(input$trk_dir_run, {
   })  # withProgress
 })
 
+# ============================================================================
+# dir_symmetry() - DO STEP DIRECTIONS FOLLOW THE TCP AXES?
+# ============================================================================
+#
+# GOAL
+#   At low photon limits the TCP geometry can make some step directions more
+#   frequent than others (Vogler et al. 2025, Fig. 2b). That shapes the turn
+#   angles without any change in motion, so it is checked beside them.
+#
+# HOW
+#   Absolute directions of the same usable steps as dir_bundle()
+#   (dir_step_directions), tested for the m-fold symmetry of the pattern set
+#   under Acquisition Parameters (TCP_DIRECTION_FOLD: 6 for hexagon and
+#   triangle, 4 for square) against a null that rotates each track as a whole
+#   (dir_symmetry_test, R/est_directionality.R). Draws use the tab's seed.
+#
+# RETURNS list(steps = data.frame(tid, phi_deg), test = dir_symmetry_test() or
+#   NULL, pattern)
+# ============================================================================
+dir_symmetry <- eventReactive(input$trk_dir_run, {
+  req(isTRUE(input$trk_show_dir))
+  df <- trk(); req(nrow(df) > 0)
+  min_pts  <- max(4L, as.integer(input$trk_dir_min_pts))
+  max_dark <- max(0L, as.integer(input$trk_dir_max_dark %||% TRK_DEFAULTS$trk_dir_max_dark))
+  t_c <- tryCatch(trk_cycle_time(), error = function(e) NA_real_)
+  pat <- .tcp_pattern_name(input$trk_tcp_pattern %||% TCP_PATTERN_DEFAULT)
+  if (is.na(pat) || !nzchar(pat)) pat <- TCP_PATTERN_DEFAULT
+  fold  <- unname(TCP_DIRECTION_FOLD[pat])
+  steps <- dir_step_directions(df, t_c, min_pts, max_dark)
+  test  <- with_analysis_seed(input$trk_seed %||% TRK_DEFAULTS$trk_seed, {   # reproducible random draws (R/trk_settings.R)
+    dir_symmetry_test(steps$phi_deg, steps$tid, fold = fold, n_null = 999L)
+  })
+  list(steps = steps, test = test, pattern = pat)
+})
+
+output$trk_dir_polar_plot <- renderPlotly({
+  sy   <- dir_symmetry()
+  req(nrow(sy$steps) > 0)
+  dark <- isTRUE(isolate(input$trk_dark_mode))
+  bg_col <- if (dark) "#000000" else "#FFFFFF"
+  fg_col <- if (dark) "#FFFFFF" else "#333333"
+  # Step-direction histogram in 10-degree bins, as a fraction of steps, with the
+  # isotropic level (1/36) and, when tested, the fitted m-fold modulation.
+  h   <- hist(sy$steps$phi_deg, breaks = seq(0, 360, by = 10), plot = FALSE)
+  frac <- h$counts / sum(h$counts)
+  p <- plot_ly() %>%
+    add_trace(type = "barpolar", r = frac, theta = h$mids, width = 10, name = "steps",
+              marker = list(color = "rgba(80,140,210,0.65)",
+                            line = list(color = "rgba(50,100,170,0.8)", width = 0.5))) %>%
+    add_trace(type = "scatterpolar", mode = "lines", r = rep(1 / 36, 73), theta = seq(0, 360, 5),
+              name = "isotropic", line = list(color = fg_col, dash = "dot", width = 1))
+  tt <- sy$test
+  if (!is.null(tt)) {
+    th <- seq(0, 360, 2)
+    fit <- (1 + 2 * tt$R * cos(tt$fold * (th - tt$phi0_deg) * pi / 180)) / 36
+    p <- p %>% add_trace(type = "scatterpolar", mode = "lines", r = fit, theta = th,
+                         name = sprintf("%d-fold fit", tt$fold),
+                         line = list(color = "#D06030", width = 2))
+  }
+  p %>% layout(
+    polar = list(bgcolor = bg_col,
+                 angularaxis = list(direction = "counterclockwise", rotation = 0, color = fg_col),
+                 radialaxis = list(title = "", color = fg_col, showticklabels = FALSE)),
+    paper_bgcolor = bg_col, font = list(color = fg_col),
+    legend = list(orientation = "h", y = -0.1), uirevision = "dir_polar")
+})
+
+output$trk_dir_symmetry_summary <- renderUI({
+  sy <- dir_symmetry()
+  tt <- sy$test
+  if (is.null(tt))
+    return(tags$div(style = "font-size:0.88em; color:#888;",
+                    "Too few usable steps or tracks to test the step directions."))
+  flag <- tt$p < 0.05
+  tags$div(style = "font-size:0.88em; margin:4px 0;",
+    tags$b(sprintf("Step directions, %d-fold (%s pattern): ", tt$fold, sy$pattern)),
+    sprintf("steps along the preferred axes are %.1f%% more frequent than average (axis at %.0f° + k·%.0f°); ",
+            100 * tt$excess, tt$phi0_deg, 360 / tt$fold),
+    sprintf("p = %.3g against randomly rotated tracks (%d steps, %d tracks).", tt$p, tt$n_steps, tt$n_tracks),
+    if (flag) tags$span(style = "color:#b26a00;", tags$br(),
+      "⚠ The steps follow the pattern axes. Turn angles near multiples of ",
+      sprintf("%.0f° can come from the pattern; compare with a control acquired with the same sequence.", 360 / tt$fold))
+  )
+})
+
 output$trk_dir_angle_plot <- renderPlotly({
   bd   <- dir_bundle()
   dark <- isTRUE(isolate(input$trk_dark_mode))

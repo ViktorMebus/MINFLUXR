@@ -132,7 +132,8 @@ output$trk_dmax_panel <- renderUI({
       htmltools::HTML("L<sub>TCP</sub>²/(16·t_loc) &nbsp;·&nbsp; Vogler: (L<sub>TCP</sub>²/16)·ψ/(N_PL + ψ·t_hw), "),
       "with L the final iteration reiterated during tracking. The ceiling scales as L². ",
       htmltools::tags$b("Theoretical ceiling"), " (Vogler 2025 report ≈10–11 µm²/s); tracking is only ",
-      "demonstrated to ≈2.5 µm²/s, so treat D above ~2–3 µm²/s as suspect even on a green flag."
+      "demonstrated to ≈2.5 µm²/s, and SimuFLUX simulations put the ceiling of a standard sequence at 2.5 µm²/s ",
+      "(Marin & Ries 2026). Treat D above ~2 µm²/s as suspect even on a green flag."
     )
   )
 })

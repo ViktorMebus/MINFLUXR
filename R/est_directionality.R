@@ -19,6 +19,20 @@
 ## UNITS: nm, ms.
 ## ─────────────────────────────────────────────────────────────────────────────
 
+# ── .dir_usable_steps() ───────────────────────────────────────────────────────
+# GOAL: the one rule for which steps of a track the directionality tools use.
+#   A step is usable when it has non-zero length and spans at most `max_dark`
+#   dark cycles. Steps across long gaps are dropped: the direction over a big gap
+#   is unreliable and may bridge a merge with another molecule.
+# mag : step lengths (nm); dtt : step durations (ms); t_c : cycle time (ms) or NA
+# RETURNS list(n_cyc = cycles per step (1 when t_c is unknown), usable = logical)
+.dir_usable_steps <- function(mag, dtt, t_c, max_dark) {
+  have_cyc <- is.finite(t_c) && t_c > 0
+  n_cyc  <- if (have_cyc) pmax(1L, as.integer(round(dtt / t_c))) else rep(1L, length(dtt))
+  usable <- mag > 0 & is.finite(n_cyc) & ((n_cyc - 1L) <= max_dark)
+  list(n_cyc = n_cyc, usable = usable)
+}
+
 # ── dir_compute() ─────────────────────────────────────────────────────────────
 # GOAL: turning angles and the direction autocorrelation of a set of tracks.
 # df       : data.frame(tid, x, y, tim), tim in ms
@@ -64,12 +78,9 @@ dir_compute <- function(df, t_c = NA_real_, sig_dir = NA_real_, min_pts = 4L, ma
     if (length(dx) < 2) next
 
     mag <- sqrt(dx^2 + dy^2)
-    # Per-step dark-cycle count. A "usable" step spans ≤ max_dark dark cycles
-    # (integrated = 0 dark) and has non-zero length. Steps across long gaps are
-    # dropped: the direction over a big gap is unreliable and may bridge a merge
-    # with another molecule.
-    n_cyc  <- if (have_cyc) pmax(1L, as.integer(round(dtt / t_c))) else rep(1L, length(dtt))
-    usable <- mag > 0 & is.finite(n_cyc) & ((n_cyc - 1L) <= max_dark)
+    st     <- .dir_usable_steps(mag, dtt, t_c, max_dark)
+    n_cyc  <- st$n_cyc
+    usable <- st$usable
     n_steps_tot    <- n_steps_tot + length(mag)
     n_dropped_dark <- n_dropped_dark + sum(mag > 0 & (n_cyc - 1L) > max_dark, na.rm = TRUE)
     if (is.finite(r_noise)) n_below <- n_below + sum(mag < r_noise & usable, na.rm = TRUE)
@@ -117,4 +128,78 @@ dir_compute <- function(df, t_c = NA_real_, sig_dir = NA_real_, min_pts = 4L, ma
        r_noise = r_noise, sigma_loc = if (is.finite(r_noise)) sig_dir else NA_real_,
        frac_below_noise = if (n_steps_tot > 0) n_below / n_steps_tot else NA_real_,
        frac_dropped_dark = if (n_steps_tot > 0) n_dropped_dark / n_steps_tot else NA_real_)
+}
+
+# ── TCP_DIRECTION_FOLD ────────────────────────────────────────────────────────
+# The rotational symmetry the pattern can imprint on step directions. A step is
+# the difference of two positions, so a bias toward K vertex directions shows in
+# both senses of each axis: the triangle and the hexagon give 6-fold, the square
+# 4-fold. For the octahedron the x-y projection of its lateral beams is a square.
+TCP_DIRECTION_FOLD <- c(hexagon = 6L, triangle = 6L, square = 4L, octahedron = 4L)
+
+# ── dir_step_directions() ─────────────────────────────────────────────────────
+# GOAL: the absolute direction (lab frame, x-y) of every usable step, with its
+#   track, using the same step rule as dir_compute().
+# df, t_c, min_pts, max_dark : as for dir_compute()
+# RETURNS data.frame(tid, phi_deg in [0, 360)); zero rows when nothing is usable.
+dir_step_directions <- function(df, t_c = NA_real_, min_pts = 4L, max_dark = 2L) {
+  df <- df[is.finite(df$x) & is.finite(df$y) & is.finite(df$tim), ]
+  df <- df[order(df$tid, df$tim), ]
+  out <- lapply(split(df, df$tid), function(tb) {
+    if (nrow(tb) < min_pts) return(NULL)
+    dx <- diff(tb$x); dy <- diff(tb$y)
+    st <- .dir_usable_steps(sqrt(dx^2 + dy^2), diff(tb$tim), t_c, max_dark)
+    if (!any(st$usable)) return(NULL)
+    phi <- atan2(dy[st$usable], dx[st$usable]) * 180 / pi
+    data.frame(tid = tb$tid[1], phi_deg = phi %% 360)
+  })
+  out <- do.call(rbind, out)
+  if (is.null(out)) data.frame(tid = character(0), phi_deg = numeric(0)) else out
+}
+
+# ── dir_symmetry_test() ───────────────────────────────────────────────────────
+# GOAL: test whether step directions favour the axes of the TCP pattern, as they
+#   can at low photon limits (Vogler et al. 2025, Fig. 2b).
+#
+# THE STATISTIC
+#   For fold m, R_m = |mean(exp(i·m·phi))| over all usable steps. With isotropic
+#   directions R_m is near zero; an m-fold preference gives a density of about
+#   (1 + 2·R_m·cos(m·(phi − phi0)))/(2·pi), so 2·R_m is the relative excess of
+#   steps along the preferred axes, and phi0 = arg(mean)/m locates them.
+#
+# THE NULL
+#   Each track is rotated as a whole by its own random angle. That keeps
+#   everything inside a track (step correlations, the anti-correlation from
+#   localization noise, track length) and only removes the orientation in the
+#   lab frame, which is what the pattern fixes. Steps of one track are not
+#   independent, so a test that treats them as independent would be too liberal.
+#   With S_t = sum over track t of exp(i·m·phi), a rotated data set has
+#   R* = |sum_t S_t·exp(i·m·theta_t)| / n, so each null draw costs one sum.
+#
+# WHAT IT DOES NOT SEPARATE
+#   A real anisotropy of the sample that happens to have m-fold symmetry. An
+#   elongated cell or a drift adds mainly a 2-fold component, which leaves the
+#   6-fold statistic unaffected but can leak into the 4-fold one.
+#
+# phi_deg : step directions (degrees); tid : track of each step
+# fold    : m; n_null : number of random-rotation draws (uses the current RNG)
+# RETURNS list(fold, n_steps, n_tracks, R, excess = 2R, phi0_deg, R_null_med,
+#   R_null_q95, p) or NULL when fewer than 20 steps or 2 tracks are available.
+dir_symmetry_test <- function(phi_deg, tid, fold = 6L, n_null = 999L) {
+  ok <- is.finite(phi_deg)
+  phi <- phi_deg[ok] * pi / 180; tid <- tid[ok]
+  n <- length(phi)
+  if (n < 20L || length(unique(tid)) < 2L) return(NULL)
+  z   <- complex(modulus = 1, argument = fold * phi)
+  S_t <- vapply(split(z, tid), sum, complex(1))           # one complex sum per track
+  R   <- Mod(sum(S_t)) / n
+  R_null <- vapply(seq_len(n_null), function(k) {
+    th <- stats::runif(length(S_t), 0, 2 * pi)
+    Mod(sum(S_t * complex(modulus = 1, argument = fold * th))) / n
+  }, numeric(1))
+  list(fold = fold, n_steps = n, n_tracks = length(S_t), R = R, excess = 2 * R,
+       phi0_deg = (Arg(sum(S_t)) / fold * 180 / pi) %% (360 / fold),
+       R_null_med = stats::median(R_null),
+       R_null_q95 = unname(stats::quantile(R_null, 0.95)),
+       p = (1 + sum(R_null >= R)) / (n_null + 1))
 }

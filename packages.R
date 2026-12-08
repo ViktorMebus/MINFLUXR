@@ -217,7 +217,7 @@ TCP_L_PER_GEOFACTOR_NM <- 360
 # The prefactor a has no system-independent value. The ideal-estimator (unbiased)
 # value follows from the pattern geometry: sqrt(8) = 2.83 for any symmetric planar
 # pattern, sqrt(16/3) = 2.31 for an idealised octahedron (Balzarotti 2017;
-# Scheiderer, Marin & Ries 2024 Eq. 8; TCP_PATTERN_GEOM in R/est_cve.R). Exported
+# Scheiderer, Marin & Ries 2025 Eq. 8; TCP_PATTERN_GEOM in R/est_cve.R). Exported
 # positions carry the instrument's own estimator, background and tracking loop, so
 # the effective a differs per instrument and per sequence and is MEASURED on an
 # immobile sample (Instrument Calibration, R/est_calib.R), kept as a named profile.
@@ -235,8 +235,8 @@ TCP_CRLB_PREFACTOR <- sqrt(8)
 #   sigma_CRLB = L / (sqrt(8) * sqrt(N)) * g(SBR)
 #   g(SBR)     = sqrt( (1 + 1/SBR) * (1 + 3/(4*SBR)) )
 # N = total detected photons (signal + background). Balzarotti et al. 2017
-# Science Suppl. Eq. S27/S31; re-derived as Eq. 44/45 in Marin & Ries 2025
-# (arXiv:2410.12427). With the background FRACTION f = B/N, SBR = (1-f)/f and
+# Science Suppl. Eq. S27/S31; re-derived as Eq. 44/45 in the preprint of
+# Marin & Ries 2026 (arXiv:2410.12427; Nat. Commun. 17:246). With the background FRACTION f = B/N, SBR = (1-f)/f and
 #   g = sqrt(4 - f) / (2 * (1 - f)).
 # The small-L limit drops a factor 8*sq^2/(8*sq^2 - L^2) that is ~1.03 at the
 # ~40 nm final imaging L and grows only as L approaches the beam size.
@@ -289,7 +289,7 @@ TCP_BEAM_FWHM_NM <- 0
 # HMM_RESOLV_MIN_DWELL_CYC cycles, or when fewer than HMM_RESOLV_MIN_SWITCHES
 # switches out of it are expected over the whole data set. See the sweep results
 # in docs/MINFLUX_analysis_methods.md §I-B.5 for where these numbers come from.
-# Sweep result (2026-09-17, 54 fits): dwell 1-3 cycles fails (dwell +34 to +180%, CIs never cover);
+# Sweep result (simulated, 54 fits): dwell 1-3 cycles fails (dwell +34 to +180%, CIs never cover);
 # 10 cycles within +1 to +19%; 30-300 cycles within ±10% on average. The smallest validated case
 # had ~290 expected switches, so fewer than 300 is outside what has been checked.
 HMM_RESOLV_MIN_DWELL_CYC <- 10
@@ -297,15 +297,10 @@ HMM_RESOLV_MIN_SWITCHES  <- 300
 
 # ── Tracker wander floor, D_w (nm^2/ms) ───────────────────────────────────────
 # The reported position wanders even on a genuinely immobile target, so a measured
-# D contains an instrumental term. Measured 2026-09-02:
-#   40 nm beads on glass, L = 100.8   D_w =  36 nm^2/ms   (ideal rigid target)
-#   fixed E. coli on agarose, L=100.8 D_w = 160 nm^2/ms   (real photon budget)
-#   fixed E. coli on agarose, L=151.2 D_w = 408 nm^2/ms
-#
-# It is PHOTON-DRIVEN, not sample motion: binning fixed-cell segments by their own
-# ECO gives D_w = 444 -> 159 nm^2/ms as ECO goes 25 -> 34, i.e. falling FASTER than
-# 1/N (0.36 observed against 0.74 for pure 1/N). Agarose motion would be flat in ECO.
-# Bead wander is also incoherent between beads, so it is not stage drift either.
+# D contains an instrumental term. It grows with the TCP diameter L and is
+# PHOTON-DRIVEN: it falls as the photon count rises, which sample motion would not
+# do, and it is incoherent between immobile emitters, so it is not stage drift
+# either (docs/sigma_loc_model.md §5).
 #
 # 0 = off. It is NOT subtracted automatically: D_w depends on the photon budget, so a
 # single constant would over-correct dim tracks and under-correct bright ones. Set it

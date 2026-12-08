@@ -4,7 +4,6 @@
 ##
 ## PURPOSE
 ##   The estimator behind the Tracking tab's D-map panel, as a pure function.
-##   Moved out of dmap_bundle() on 2026-09-17 (publication audit C1).
 ##
 ## METHOD
 ##   Every step is assigned to the grid cell containing its midpoint. Per cell,
@@ -13,9 +12,9 @@
 ##   i.e. the 2D Brownian step variance 4D(Δt − 2R_abs) + 4σ² inverted for D.
 ##   SE = SD of the per-step contributions / √n, scaled by the same blur factor.
 ##
-## BLUR TERM (added 2026-09-17). The 2026-09-16 fix was verified on simulated
-## tracks without motion blur. With blur (MINFLUX tracking timings) the unblurred
-## form reads D about 30% low, the same bias found and fixed in the JDD.
+## BLUR TERM. With motion blur at MINFLUX tracking timings, the form without the
+## blur denominator reads D about 30% low on simulated tracks; the JDD has the same
+## correction.
 ##
 ## UNITS: nm, ms, D nm²/ms.
 ## ─────────────────────────────────────────────────────────────────────────────

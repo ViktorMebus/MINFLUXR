@@ -36,8 +36,8 @@
 #
 #        D_cell = max(0, mean(r²/(4Δt)) − σ²·mean(1/Δt)) / (1 − 2R·t_c·mean(1/Δt))
 #
-#   (the denominator is the motion-blur correction added 2026-09-17; without it
-#   the map read −30% on blurred simulated tracks. Estimator: est_dmap.R)
+#   (the denominator is the motion-blur correction; without it the map reads
+#   −30% on blurred simulated tracks. Estimator: est_dmap.R)
 #
 #   WHY THE MEAN AND NOT THE MEDIAN. The relation <r²> = 4DΔt + 4σ² holds for
 #   the MEAN only. A single 2D step's r² is exponentially distributed, so its

@@ -875,8 +875,7 @@ Vestergaard, Blainey & Flyvbjerg 2014). Every estimator that reads single steps 
   passes, so no constant stands in for it.
 - **Deviation from MinSpt.** MinSpt passes R = 1/6.2, cited in its code to Schmidt et al. 2020
   with a question mark; Schmidt et al. 2021 (Nat. Commun. 12:1478) mention blur only qualitatively and give
-  no coefficient, and no sequence field sets one. Until 2026-09-28 the app used it for the MSD, JDD, D-map,
-  change-point and HMM.
+  no coefficient, and no sequence field sets one.
 - **Damping is not blur.** A sequence with `damping` > 0 smooths the exported positions **across** steps
   (the increment-consistency check in §I-B.1 detects it). No R describes that; the Data Quality panel
   warns when the sequence says damping > 0, and D from single steps is then approximate.
@@ -1139,6 +1138,15 @@ are dropped (unreliable direction, possible cross-molecule merge). The autocorre
 **elapsed time**, binned by integer cumulative-cycle index (as in the MSD), so
 the x-axis is real time (cycle lag × t_cycle) and unevenly-spaced points are not misrepresented as
 evenly spaced. Step-index fallback only when t_cycle is unknown.
+**Step directions and the TCP** (`dir_step_directions`, `dir_symmetry_test`): the absolute directions φ
+of the same usable steps are tested for the m-fold symmetry of the pattern (m = 6 for hexagon and
+triangle, 4 for square; a step is a difference of two positions, so a 3-fold bias shows as 6-fold).
+Statistic R_m = |⟨e^{imφ}⟩|; an m-fold preference gives a direction density ∝ 1 + 2R_m·cos(m(φ − φ₀)),
+so 2R_m is the relative excess of steps along the preferred axes. Null: each track rotated as a whole
+by a random angle (999 draws, the tab's seed), which keeps every within-track correlation and removes
+only the lab-frame orientation the pattern fixes; p = (1 + #{R* ≥ R_m})/1000. On simulated isotropic
+tracks the test rejects at its nominal 5%, and it detects a 15% pull of step directions toward six axes
+in every replicate (`tests/testthat/test-tracking-extracted.R`).
 
 ### I-B.8 Speed & transport (path speed, drift velocity, local α) [Part II, MINFLUXR original]
 `trk_export_summary`. Three complementary per-track curves:
@@ -1172,7 +1180,7 @@ This is the short-lag limit of the CVE (Vestergaard 2014; Vogler et al. 2025).
 `D_max = (L²/16)·ψ / (N_PL + ψ·t_hw)` (Vogler 2025), with ψ the photon count rate (median EFO), N_PL the
 photons per localization (median ECO) and t_hw the hardware overhead per localization (default 0.05 ms):
 the trackable-D limit before the localization loop loses lock; surfaced as a green/amber/red flag. Theoretical form, so it may under-warn near the
-demonstrated ~2.5–3 µm²/s practical ceiling (Part II §3a item 8).
+practical ceiling of about 2.5 µm²/s (Part II §3a item 8).
 
 ## I-C. Simulation
 
@@ -1181,7 +1189,7 @@ The two simulators use **different** precision constants, deliberately:
   as the Tracking tab's σ_loc model, so the forward and inverse models cannot disagree. σ varies per
   localization with the drawn photon count N.
 - **SMLM simulator (CRLB mode):** **σ = √[(k·σ_CRLB)² + σ₀²]**, σ_CRLB = L/(√8·√N)·g(SBR), the ideal
-  per-axis bound for a 2D doughnut pattern (Balzarotti 2017 Suppl. S27/S31; Marin & Ries 2025 Eq. 44).
+  per-axis bound for a 2D doughnut pattern (Balzarotti 2017 Suppl. S27/S31; Marin & Ries 2026, preprint arXiv:2410.12427 Eq. 44).
   L is the physical final-iteration diameter (~40 nm), k scales the photon-limited term and σ₀ is a
   photon-independent floor (drift, vibration); both are fitted from a real run as the slope and intercept
   of within-trace variance against 1/N. One σ is used for every localization. See [simulator.md](simulator.md) §1.4.
@@ -1271,15 +1279,43 @@ ways that matter for every downstream estimator:
 
 | Property | Value / behaviour | Consequence for analysis | Source |
 |---|---|---|---|
-| **Localization precision σ_loc** | ~1–3 nm in cells; <1 nm (focal plane) / ~2 nm (3D) on origami | Localization-error terms shrink; precision co-estimation is less valuable | Balzarotti 2017; Gwosch 2020; Ostersehlt 2022 |
+| **Localization precision σ_loc** | ~1–3 nm for immobile emitters at high photon counts (cells, origami); roughly 5–30 nm for fast diffusion tracked with a low photon limit | For diffusion tracking the localization-error terms are large, so σ_loc has to be estimated and subtracted | Balzarotti 2017; Gwosch 2020; Ostersehlt 2022; Vogler 2025 (Table 2) |
 | **Cycle time** (one localization) | ~0.4 ms–a few ms; set by the photon budget | No single nominal Δt | Balzarotti 2017; Wolff 2023; Deguchi 2023 |
-| **Irregular Δt** | consecutive locs separated by integer multiples of a base cycle (skipped/"dark" cycles) | **Estimators assuming constant Δt are biased** | Scheiderer/Marin/Ries 2025; Marin & Ries 2025 |
-| **Gaps / dark cycles** | photobleaching budget + µs–ms blinking abort/skip cycles (*structural*) | Must be modelled | Marin & Ries 2025 (SimuFLUX) |
+| **Irregular Δt** | consecutive locs separated by integer multiples of a base cycle (skipped/"dark" cycles) | **Estimators assuming constant Δt are biased** | Vogler 2025; Marin & Ries 2026 |
+| **Gaps / dark cycles** | photobleaching budget + µs–ms blinking abort/skip cycles (*structural*) | Must be modelled | Marin & Ries 2026 (SimuFLUX) |
 | **Motion blur (R factor)** | ≈ 0.07–0.13 per step, set by the sequence timing (§I-B.1a) | σ from a covariance or MSD intercept is under-read unless R enters; D is unaffected | Michalet & Berglund 2012; Vestergaard 2014; MinSpt uses R = 1/6.2 |
 | **Track length N** | photobleaching-limited; ~100× more locs/track than camera-SPT, but still short (tens–low hundreds) | Short-track estimator bias dominates | Balzarotti 2017; Deguchi 2023 |
-| **Trackable D ceiling** | ≈ 3 µm²/s (standard settings) before the loop loses lock | Fast diffusion is systematically under-estimated | Marin & Ries 2025; Vogler 2025 |
+| **Trackable D ceiling** | ≈ 2.5 µm²/s with a standard sequence, ≈ 4 µm²/s with optimized L, photon limit and dwell (simulated; D at which half the tracks reach 90 localizations) | Fast diffusion is systematically under-estimated | Marin & Ries 2026; Vogler 2025 |
 
 **The two properties behind most of the assumptions below are (a) irregular Δt and (b) short tracks.**
+
+### 1a. What an exported position is, and what σ_loc leaves out
+
+Every analysis in the app starts from the positions the instrument exports. The points below follow
+from how MINFLUX localizes an emitter and apply to every tool in Parts I and II.
+
+- **A position is the output of the instrument's estimator.** The microscope estimates each position
+  during acquisition from the photon counts at the pattern positions and corrects it with pre-computed
+  coefficients (Vogler 2025). The app takes these positions as given and does not re-estimate them.
+- **The estimator assumes one emitter of constant brightness near the pattern centre.** The bound
+  σ = L/(a√N) holds close to the centre only. A second active emitter, background, or a dye that
+  flickers while the pattern is probed changes how the photons split between pattern positions, and the
+  estimator reads that change as a shift in position (Scheiderer 2025). Ranges on `efo` and `cfr`
+  remove some of these events; the app applies none automatically.
+- **σ_loc is a precision.** It describes the scatter of repeated estimates of one position. Systematic
+  offsets are outside it: the distance from the dye to the labelled protein (linkage error, up to
+  ~15 nm with antibodies), instability of the microscope (drift, vibration, beam jitter) and offsets
+  from background (Scheiderer 2025; Moosmayer 2024). More photons do not reduce them, and they can be
+  larger than σ_loc. Distances and sizes read from the data are distances and sizes of dye positions.
+- **In tracking, the emitter moves while it is localized.** The pattern stays where the previous
+  localization placed it until the photon limit is reached, so a moving emitter sits off the centre and
+  its σ grows (Vogler 2025). An emitter that moves too far within one localization is lost, so tracking
+  favours slow molecules and D reads low for a population near the trackable ceiling (Vogler 2025;
+  Fitzpatrick 2025). The photon limit, dwell time and L set this trade-off. At low photon limits the
+  pattern geometry also makes some step directions more frequent than others (Vogler 2025).
+- **In imaging, a trace is one blinking event.** One molecule gives several traces and one label can
+  carry several dyes, so trace counts are event counts until de-blinking and a labelling model are
+  applied (§6.1a).
 
 ---
 
@@ -1374,8 +1410,16 @@ ways that matter for every downstream estimator:
 - **MINFLUXR's adaptation:** the autocorrelation is computed over elapsed time. The Brownian null is
   independent of Δt, so irregular sampling is a minor confound.
 - ⚠ **Assumptions to check:**
-  - Localization noise makes consecutive turns look anti-persistent. MINFLUX's low σ_loc keeps this
-    artefact small, but it returns for slow tracks whose steps approach σ_loc.
+  - Localization noise makes consecutive turns look anti-persistent. The artefact grows as the steps
+    approach σ_loc, so it is largest for slow tracks and for low photon limits.
+  - At low photon limits the pattern geometry makes some step directions more frequent than others
+    (Vogler 2025, Fig. 2b), which shapes the turn-angle distribution without any change in motion.
+    The panel tests the absolute step directions for the pattern's symmetry (§I-B.7). A sample
+    anisotropy with the same symmetry would also trigger it; an elongated cell or a drift adds mainly
+    a 2-fold component, which the 6-fold test ignores.
+  - The tracking loop centres each pattern on the previous estimate, so successive localization errors
+    are correlated (`docs/sigma_loc_model.md` §3.2). The noise floor of 2·σ_loc assumes independent
+    errors and describes the noise contribution only approximately.
   - Single tracks are short; pool across tracks for statistical power.
 
 ### 2.7 Anomalous-diffusion exponent α
@@ -1419,8 +1463,9 @@ ways that matter for every downstream estimator:
 ## 3. MINFLUX-specific parameter tools
 
 - **D_max ceiling / trackable-D limit**: `D_max = (L²/16)·ψ / (N_PL + ψ·t_hw)`, cited in-code to
-  **Vogler et al. 2025** (*Commun. Biol.*). Consistent with the independent SimuFLUX ceiling of
-  ~3 µm²/s (Marin & Ries 2025).
+  **Vogler et al. 2025** (*Commun. Biol.*). SimuFLUX simulations give an independent ceiling of
+  2.5 µm²/s for a standard sequence and 4.2 µm²/s after optimizing L, photon limit and dwell
+  (Marin & Ries 2026).
 - **σ_loc noise floor / dark-cycle handling / continuity gate**: MINFLUXR-original engineering
   built on the data properties in §1.
 
@@ -1457,7 +1502,8 @@ this section records what is *established* and what is *non-standard/unsolved* (
    L≤300 guidance is for camera SPT with far larger σ_loc and is not directly transferable.
 8. **D_max: theoretical ≠ demonstrated.** Vogler's Eq. 3 gives D_max ≈ 10–11 µm²/s theoretically, but
    they only *demonstrated* tracking to D ≈ 2.5 µm²/s (lipids). The D-ceiling warning uses the
-   theoretical form, so it may under-warn near the ~2.5–3 µm²/s practical ceiling; read the in-app
+   theoretical form, so it may under-warn near the ~2.5 µm²/s practical ceiling (also the SimuFLUX
+   standard-sequence value, Marin & Ries 2026); read the in-app
    D-ceiling flag conservatively.
 
 ### Confined diffusion in closed cells
@@ -1799,7 +1845,7 @@ the labelling and blinking geometry (§6.0).
 6. Ostersehlt LM, Jans DC, Wittek A, et al. (2022). *DNA-PAINT MINFLUX nanoscopy.* Nature Methods 19:1072–1075. doi:10.1038/s41592-022-01577-1
 7. Vogler BTL, De Angelis G, Zhao Z, Eggeling C, Reina F (2025). *Parameter optimization for MINFLUX microscopy enabled single-particle tracking.* Communications Biology 8:1573. doi:10.1038/s42003-025-09060-1. Reference implementation: *Toolbox_for_MINFLUX_SPT* (MinSpt / `the_road_to_minflux_msd`) — source of the MINFLUX Time-Signature Analysis (MFX-TSA) and the cycle-based MSD/OLSF workflow ported here.
 8. Scheiderer L, Marin Z, Ries J (2025). *MINFLUX achieves molecular resolution with minimal photons.* Nature Photonics 19(3):238–247. doi:10.1038/s41566-025-01625-0
-9. Marin Z, Ries J (2025). *Evaluating MINFLUX experimental performance in silico* (SimuFLUX). Nature Communications 17:246. doi:10.1038/s41467-025-66952-w
+9. Marin Z, Ries J (2026). *Evaluating MINFLUX experimental performance in silico* (SimuFLUX). Nature Communications 17:246 (published online December 2025; preprint arXiv:2410.12427). doi:10.1038/s41467-025-66952-w
 
 **SPT analysis methods**
 10. Michalet X (2010). *Mean square displacement analysis of single-particle trajectories with localization error.* Phys. Rev. E 82:041914. doi:10.1103/PhysRevE.82.041914
@@ -1863,6 +1909,8 @@ the labelling and blinking geometry (§6.0).
 67. Fisher RA, Thornton HG, Mackenzie WA (1922). *The accuracy of the plating method of estimating the density of bacterial populations.* Ann. Appl. Biol. 9(3–4):325–359. doi:10.1111/j.1744-7348.1922.tb05962.x *(index of dispersion)*
 68. Kåsa I (1976). *A circle fitting procedure and its error analysis.* IEEE Trans. Instrum. Meas. IM-25(1):8–14. doi:10.1109/TIM.1976.6312298 *(algebraic circle/sphere fit, hollow-or-filled centre)*
 69. Beaumont MA, Zhang W, Balding DJ (2002). *Approximate Bayesian computation in population genetics.* Genetics 162(4):2025–2035. doi:10.1093/genetics/162.4.2025 *(ABC matching and regression adjustment, hollow-or-filled null)*
+70. Moosmayer T, Kiszka KA, Westphal V, Pape JK, Leutenegger M, Steffens H, Grant SGN, Sahl SJ, Hell SW (2024). *MINFLUX fluorescence nanoscopy in biological tissue.* PNAS 121(52):e2422020121. doi:10.1073/pnas.2422020121 *(background and stabilisation at depth)*
+71. Fitzpatrick LW, Woythe L, Huang Z, Schnorrenberg S, Zimmermann T, Albertazzi L (2025). *MINFLUX: µs and nm precision 3D tracking of dynamic lipid mobility on nanoparticles.* Nanoscale 17:16609. doi:10.1039/D5NR00948K *(loss of fast tracks)*
 
 **Reviews**
 22. Saxton MJ, Jacobson K (1997). *Single-Particle Tracking: Applications to Membrane Dynamics.* Annu. Rev. Biophys. Biomol. Struct. 26:373–399. doi:10.1146/annurev.biophys.26.1.373

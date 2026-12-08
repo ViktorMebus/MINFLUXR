@@ -68,6 +68,35 @@ test_that("directionality drops steps across long dark gaps", {
   expect_equal(d$frac_dropped_dark, 0.25)
 })
 
+# GOAL: free 2D tracks, optionally with each step's direction pulled part-way
+# toward the nearest of six axes (the TCP digitisation at low photon limits).
+.snap_tracks <- function(n_tr, n_loc, snap = 0, t_c = 0.2) {
+  do.call(rbind, lapply(seq_len(n_tr), function(t) {
+    stp <- matrix(rnorm(2 * (n_loc - 1), 0, 20), ncol = 2)
+    ph  <- atan2(stp[, 2], stp[, 1]); r <- sqrt(rowSums(stp^2))
+    ph  <- ph + snap * (round(ph / (pi / 3)) * (pi / 3) - ph)
+    xy  <- rbind(c(0, 0), apply(cbind(r * cos(ph), r * sin(ph)), 2, cumsum))
+    data.frame(tid = paste0("t", t), x = xy[, 1], y = xy[, 2], tim = (seq_len(n_loc) - 1) * t_c)
+  }))
+}
+
+# CLAIM: the step-direction test holds its level on isotropic tracks (rotating
+# whole tracks is a valid null) and detects a weak 6-fold preference.
+test_that("the TCP step-direction test separates isotropic from 6-fold steps", {
+  set.seed(11)
+  p_iso <- vapply(1:40, function(s) {
+    st <- dir_step_directions(.snap_tracks(30, 40), 0.2)
+    dir_symmetry_test(st$phi_deg, st$tid, 6L, 199L)$p
+  }, numeric(1))
+  expect_lt(mean(p_iso < 0.05), 0.15)
+
+  st <- dir_step_directions(.snap_tracks(30, 40, snap = 0.3), 0.2)
+  tt <- dir_symmetry_test(st$phi_deg, st$tid, 6L, 199L)
+  expect_lt(tt$p, 0.01)
+  expect_true(min(tt$phi0_deg, 60 - tt$phi0_deg) < 5)   # preferred axis at 0 deg (mod 60)
+  expect_null(dir_symmetry_test(1:10, rep("a", 10), 6L))
+})
+
 # CLAIM: the MSD panel's curve and the headline-D curve are the same ensemble.
 # msd_unified_curves() (the panel) and msd_ensemble() (msd_headline) were written
 # separately; this keeps them from drifting apart.

@@ -67,8 +67,8 @@ The app reads these columns from Abberior exports. The filter controls act on th
 | `itr` | Iteration | integer | MINFLUX iteration step; only the final valid iteration is kept by default |
 | `tim` | Time | s (on disk), ms (tracking tab) | Absolute acquisition timestamp |
 | `efo` | Effective Frequency at Offset | Hz | Photon emission rate at circumference of the beampattern (like eco, but in frequency Hz). EFO = ECO/(n·t_dwell), with n the number of TCP cycles |
-| `eco` | Effective Counts at Offset | photons | Summarized photon count at circumference of the beampattern of all TCP cycles |
-| `cfr` | Center Frequency Ratio | 0–1 | Ratio of Effective Frequency at Center (EFC) versus Effective Frequency at Offset (EFO). The ratio of emitters from center to periphery of the beampattern |
+| `eco` | Effective Counts at Offset | photons | Photon count at the offset positions of the pattern, summed over all TCP cycles of the localization. It is the N of the photon-budget σ_loc |
+| `cfr` | Center Frequency Ratio | ratio, mostly 0–1 | Effective frequency at the pattern centre (EFC) divided by EFO. Low when the doughnut zero sits on a single emitter; high values point to a second emitter, background or poor centring. Background subtraction can make it negative. Measured in one iteration only (itr 6 in 3D imaging, the final iteration in 2D tracking) |
 | `dcr` | Detector channel ratio | 0–1 | Fraction of emitters detected by 2 open detectors (i.e. Cy5 near and Cy5 far); used for 2-color separation |
 | `dwell` | Dwell time | steps | Derived: number of MINFLUX steps per localization (see [Dwell Time](#dwell-time)) |
 | `fluo` | Fluorophore channel | 1 or 2 | Groups assigned by the pyMINFLUX pipeline for 2-color MINFLUX |
@@ -129,8 +129,8 @@ if *Show raw data* is on), and set a numeric range:
 - `TIM` - acquisition timestamp; useful for selecting a time window
 - `DCR` - Detector Channel Ratio; photons at detector 1 vs detector 2, used to separate two labels in
   2-colour MINFLUX
-- `ECO` - Effective photon Count at Offset: the raw photon count per localization at the periphery of
-  the donut
+- `ECO` - Effective photon Count at Offset: the photon count per localization at the offset positions
+  of the pattern
 - `Dwell` - dwell time of the localization, in MINFLUX steps
 - `FLUO` - fluorophore channel index; a pyMINFLUX-exported column, usable here when present
 
@@ -1150,9 +1150,9 @@ z_\text{corrected} = z_\text{nm} \times s_z \quad (s_z = 0.7 \text{ by default})
 
 **Multi-iteration MINFLUX**: each TID produces localizations at several iteration steps (`itr`). By
 default only the final iteration is retained, chosen by the `fnl` flag for `.npy`, by
-`itr == max(itr)` for `.json`. The CFR value used is the last non-zero CFR recorded across all
-iterations for that TID (*last_nonzero* carry-forward), because CFR is often only populated in early
-iterations.
+`itr == max(itr)` for `.json`. CFR, ECC and EFC are measured in one iteration only (itr 6 in 3D
+imaging, the final iteration in 2D tracking), so each final localization takes the value of that
+iteration within its own localization.
 
 **Valid-only filter**: records with `vld = FALSE` are discarded on load.
 
@@ -1841,6 +1841,14 @@ The autocorrelation lag is **elapsed time** (cycle lag × $t_c$). A noise floor 
 step $= 2\sigma_\text{loc}$ quantifies how much of any backward peak is localization noise rather than
 real anti-persistence.
 
+At low photon limits the TCP geometry makes some step directions more frequent than others
+(Vogler 2025 [7], Fig. 2b), which changes the turn angles without any change in motion. The panel
+therefore plots the absolute step directions as a polar histogram and tests them for the symmetry of
+the TCP pattern set under Acquisition Parameters (6-fold for hexagon and triangle, 4-fold for square).
+The summary gives how much more frequent steps along the preferred axes are, the axis angle, and a
+p-value against the same tracks rotated at random as a whole. When it flags, compare with a control
+acquired with the same sequence before reading a turn-angle result as biology.
+
 ---
 
 ### Speed & Transport
@@ -1931,8 +1939,8 @@ scales as $L^2$, read this value from the sequence file if you can.
 $t_\text{hw}$ defaults to 0.05 ms, Vogler's $t_{\text{hw},\eta=1} \approx 52\ \mu\text{s}$ for a
 hexagonal TCP.
 
-It is a theoretical form, so it may under-warn near the demonstrated practical ceiling of roughly
-2.5–3 µm²/s: Vogler compute $D_\text{max} \approx 10\text{–}11$ µm²/s under optimized parameters but
+It is a theoretical form, so it may under-warn near the practical ceiling of about 2.5 µm²/s, which
+is also the SimuFLUX value for a standard sequence (Marin & Ries 2026 [9]): Vogler compute $D_\text{max} \approx 10\text{–}11$ µm²/s under optimized parameters but
 demonstrate tracking only to $\approx 2.5$ µm²/s on lipid analogues.
 
 ---
@@ -1997,9 +2005,10 @@ MINFLUXR/
 - **Z-axis scaling**: the default of 0.7 corrects for the refractive-index mismatch between water
   (n ≈ 1.33) and glass (n ≈ 1.52) in a typical sample. Adjust it if your mounting medium differs, and
   keep the SMLM and Tracking tabs on the same value when comparing between them.
-- **CFR carry-forward**: because CFR is measured during early MINFLUX iterations and may be NaN in the
-  final one, the app takes the last non-zero CFR across all iterations. This keeps CFR filtering
-  working even though only the final iteration is retained.
+- **CFR per localization**: CFR is measured in one iteration (itr 6 in 3D imaging, the final
+  iteration in 2D tracking). Each kept localization takes the CFR of its own measuring iteration, so
+  CFR filtering works although only the final iteration is retained. Negative values are kept; set
+  the CFR range to remove them.
 - **De-blink before you count**: a single fluorophore produces several trace IDs across sequential
   blinking events, so a raw TID count is a count of **blinking events**, not molecules. Enable de-blink
   correction before interpreting per-cluster occupancy. Experiments with irreversible photoactivation
@@ -2056,7 +2065,7 @@ MINFLUX data and the **assumptions to check** on your own data before trusting a
 | Blinking / over-counting caveat | Annibale 2011 [39] |
 | MINFLUX platform & tracking context | Balzarotti 2017 [1]; Gwosch 2020 [2]; Schmidt 2021 [3]; Ostersehlt 2022 [6]; Scheiderer 2025 [8] |
 | MINFLUX tracking applications (what the data can resolve) | Wolff 2023 [4]; Deguchi 2023 [5] |
-| Simulator validation context | Marin & Ries 2025 [9] (SimuFLUX) |
+| Simulator validation context | Marin & Ries 2026 [9] (SimuFLUX) |
 | General SPT background | Saxton & Jacobson 1997 [48]; Manzo & Garcia-Parajo 2015 [49]; Shen 2017 [50] |
 
 ### Bibliography
@@ -2071,7 +2080,7 @@ MINFLUX data and the **assumptions to check** on your own data before trusting a
 6. Ostersehlt LM, Jans DC, Wittek A, et al. (2022). *DNA-PAINT MINFLUX nanoscopy.* Nature Methods 19:1072–1075. doi:10.1038/s41592-022-01577-1
 7. Vogler BTL, De Angelis G, Zhao Z, Eggeling C, Reina F (2025). *Parameter optimization for MINFLUX microscopy enabled single-particle tracking.* Communications Biology 8:1573. doi:10.1038/s42003-025-09060-1 - reference implementation *Toolbox_for_MINFLUX_SPT* (MinSpt), the source of the Time-Signature Analysis and the cycle-based MSD workflow ported here.
 8. Scheiderer L, Marin Z, Ries J (2025). *MINFLUX achieves molecular resolution with minimal photons.* Nature Photonics 19(3):238–247. doi:10.1038/s41566-025-01625-0
-9. Marin Z, Ries J (2025). *Evaluating MINFLUX experimental performance in silico* (SimuFLUX). Nature Communications 17:246. doi:10.1038/s41467-025-66952-w
+9. Marin Z, Ries J (2026). *Evaluating MINFLUX experimental performance in silico* (SimuFLUX). Nature Communications 17:246 (published online December 2025; preprint arXiv:2410.12427). doi:10.1038/s41467-025-66952-w
 
 **Single-particle-tracking methods**
 

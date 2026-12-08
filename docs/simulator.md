@@ -232,8 +232,8 @@ Two modes:
 
   **The bound.** `σ_CRLB` is the ideal per-axis Cramér-Rao bound at the centre of a 2D doughnut
   pattern (three exposures on a circle of diameter L plus one at the centre), in the small-L limit.
-  It is Balzarotti et al. 2017, Suppl. Eq. S27/S31, re-derived as Eq. 44/45 in Marin & Ries 2025
-  (arXiv:2410.12427). With SBR = (1 − f)/f, their background penalty
+  It is Balzarotti et al. 2017, Suppl. Eq. S27/S31, re-derived as Eq. 44/45 in the preprint of
+  Marin & Ries 2026 (arXiv:2410.12427; published in Nature Communications 17:246). With SBR = (1 − f)/f, their background penalty
   `√((1 + 1/SBR)(1 + 3/(4·SBR)))` reduces to `g` above; g = 1 at f = 0 and 1.05 at f = 0.05. The
   small-L limit drops a beam-size factor `8σq²/(8σq² − L²)` that is about 1.03 at L = 40 nm.
 

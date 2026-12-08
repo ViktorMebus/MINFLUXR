@@ -378,10 +378,10 @@ kde_hdr_support <- function(pts, res_nm = 50, bw_nm = 150, frac = 0.99,
 ##     lambda_hat = n / A  is UNDERSTATED,
 ## and since K = A * (pair fraction), an understated lambda inflates K at every r.
 ## The pattern then looks clustered because of the framing. The same error makes a
-## bounding-box CSR null anti-conservative: the 2026-07-30 audit measured 53%
+## bounding-box CSR null anti-conservative: on simulated data it gave 53%
 ## (random-shift) and 93% (CSR) false-positive rates for co-localization when both
-## channels shared one cell inside a larger window, against a nominal 5%, and
-## identified mask-aware randomization as the outstanding fix. This is it.
+## channels shared one cell inside a larger window, against a nominal 5%.
+## Mask-aware randomization over this support removes that.
 ##
 ## A `support` here is the list returned by estimate_support(..., return_mask = TRUE):
 ## $mask (logical array), $origin (world coords of the first cell's low corner),
@@ -527,9 +527,8 @@ bbox_support <- function(pts, use_3d = FALSE, h_nm = 100) {
 ## lives in its biggest piece.
 ##
 ## ⚠ USE `largest_frac`, NOT `n`. A raw count is the wrong criterion and rejected
-## perfectly good real data: measured on four real MINFLUX acquisitions the footprint
-## came out in 2, 3, 1 and 1 pieces, because sparse labelling at a cell edge leaves a
-## few detached slivers even though 90%+ of the window is one cell. A structures-
+## perfectly good data: sparse labelling at a cell edge leaves a few detached
+## slivers even when 90%+ of the window is one cell. A structures-
 ## hugging mask is different in kind - many pieces of COMPARABLE size, so no single
 ## piece dominates. `largest_frac` separates those two cases; a count cannot.
 mask_components <- function(mask, h) {

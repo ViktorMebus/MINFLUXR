@@ -117,10 +117,9 @@
 ##     when Plot is pressed, not on every keystroke.
 ##   * Multiplex: when active, clustering is forced to run PER CHANNEL so
 ##     molecules from different exchange rounds are never merged.
-##   * Retired code is in deadcode_smlm.R (a local, untracked file: not in the repository). Several reactives were
-##     previously defined TWICE at this scope - the later definition silently
-##     shadowed the earlier, so the first never ran. Before adding a reactive,
-##     check the name is not already used further down the file.
+##   * A reactive defined twice at this scope is silently shadowed by the later
+##     definition, so the first never runs. Before adding a reactive, check the
+##     name is not already used further down the file.
 ##
 ##   Method provenance and MINFLUX-appropriateness of each statistic:
 ##   docs/MINFLUX_analysis_methods.md (Part II §6).

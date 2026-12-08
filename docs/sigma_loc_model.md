@@ -27,6 +27,11 @@ should not be:
 Conflating the third with the first is the specific failure mode of every trajectory-based
 estimator, and §5 shows it measurably.
 
+σ_loc is also a **precision**. Systematic offsets shift positions without adding scatter: the
+distance from the dye to the labelled protein (linkage error), drift and vibration of the instrument,
+and offsets from background or from a dye that flickers during the pattern. They appear in none of the
+three rows, more photons do not reduce them, and they can exceed σ_loc (Scheiderer, Marin & Ries 2025).
+
 ---
 
 ## 2. Derivation of the MINFLUX bound
@@ -102,25 +107,32 @@ faster per nanometre of displacement, which is why MINFLUX beats camera SMLM at 
 A 2D pattern places $K$ beams on a circle of diameter $L$ (3 for a triangle, 4 for a square, 6 for a
 hexagon). The same argument with a multinomial split instead of a binomial one:
 
-1. Beam $k$ sits at $\mathbf{b}_k$ with $|\mathbf{b}_k| = L/2$, and $\sum_k \mathbf{b}_k = 0$ by symmetry.
-   Its rate is $\lambda_k \propto |\mathbf{r} - \mathbf{b}_k|^2$, and $p_k = \lambda_k / \sum_j \lambda_j$.
-2. At the center every beam is equally bright: $\lambda_k = L^2/4$, the total is $KL^2/4$, so $p_k = 1/K$.
-3. Moving the emitter along $x$ changes $\lambda_k$ at rate $-2b_{k,x}$ and leaves the total unchanged
-   (its derivative is $2Kx = 0$ at the center), so
-   ```math
-   \frac{\partial p_k}{\partial x} = \frac{-2\,b_{k,x}}{KL^2/4} = -\frac{8\,b_{k,x}}{KL^2}
-   ```
-4. Fisher information for a multinomial is $I_x = N \sum_k (\partial p_k/\partial x)^2 / p_k$:
-   ```math
-   I_x = N \sum_k \frac{64\, b_{k,x}^2}{K^2 L^4} \cdot K = \frac{64N}{KL^4} \sum_k b_{k,x}^2
-   ```
-5. For $K \ge 3$ evenly spaced beams, $\sum_k b_{k,x}^2 = K (L/2)^2 / 2 = KL^2/8$ (each beam contributes its
-   squared radius times $\cos^2$, which averages to $1/2$). So
-   ```math
-   I_x = \frac{8N}{L^2}, \qquad \boxed{\;\sigma_\text{2D} = \frac{L}{\sqrt{8N}}\;}
-   ```
+**Step 1.** Beam $k$ sits at $\mathbf{b}_k$ with $|\mathbf{b}_k| = L/2$, and $\sum_k \mathbf{b}_k = 0$ by symmetry.
+Its rate is $\lambda_k \propto |\mathbf{r} - \mathbf{b}_k|^2$, and $p_k = \lambda_k / \sum_j \lambda_j$.
 
-That is Balzarotti et al. 2017 and Eq. 8 of Scheiderer, Marin & Ries 2024. It does not depend on $K$:
+**Step 2.** At the center every beam is equally bright: $\lambda_k = L^2/4$, the total is $KL^2/4$, so $p_k = 1/K$.
+
+**Step 3.** Moving the emitter along $x$ changes $\lambda_k$ at rate $-2b_{k,x}$ and leaves the total unchanged
+(its derivative is $2Kx = 0$ at the center), so
+
+```math
+\frac{\partial p_k}{\partial x} = \frac{-2\,b_{k,x}}{KL^2/4} = -\frac{8\,b_{k,x}}{KL^2}
+```
+
+**Step 4.** Fisher information for a multinomial is $I_x = N \sum_k (\partial p_k/\partial x)^2 / p_k$:
+
+```math
+I_x = N \sum_k \frac{64\, b_{k,x}^2}{K^2 L^4} \cdot K = \frac{64N}{KL^4} \sum_k b_{k,x}^2
+```
+
+**Step 5.** For $K \ge 3$ evenly spaced beams, $\sum_k b_{k,x}^2 = K (L/2)^2 / 2 = KL^2/8$ (each beam contributes its
+squared radius times $\cos^2$, which averages to $1/2$). So
+
+```math
+I_x = \frac{8N}{L^2}, \qquad \boxed{\;\sigma_\text{2D} = \frac{L}{\sqrt{8N}}\;}
+```
+
+That is Balzarotti et al. 2017 and Eq. 8 of Scheiderer, Marin & Ries 2025 (*Nature Photonics*). It does not depend on $K$:
 triangle, square and hexagon share $a = \sqrt{8} \approx 2.83$. The two-beam case gave 4 because both of
 its beams lie on the measured axis; in 2D, each beam's displacement is split between $x$ and $y$, so
 each photon carries less information about either one. An idealised octahedron (six beams on $\pm x$,
@@ -312,7 +324,7 @@ since the molecule is never exactly at the TCP center, and the beam-size denomin
    every σ.
 2. **The prefactor is not universal, and theory does not fix it.** The ideal unbiased value depends
    only on the pattern ($\sqrt{8}$ in 2D), but exported positions come from a biased estimator inside a
-   feedback loop, and an immobile-sample calibration lands above that value (§2.5). Exposing $a$ as a
+   feedback loop, and an immobile-sample calibration can land above that value (§2.5). Exposing $a$ as a
    measured instrument constant is what makes the model portable. A calibration far *below*
    $\sqrt{8}$ is the informative warning sign: background or alignment then dominates, and $\sigma$ grows
    faster with falling $N$ than the photon model alone predicts.

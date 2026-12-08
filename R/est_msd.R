@@ -4,9 +4,8 @@
 ##
 ## PURPOSE
 ##   The fitting core behind the Tracking tab's MSD panels, as pure functions so
-##   tests/ can check them against simulated ground truth. Moved verbatim out of
-##   tracking_server() on 2026-09-17 (publication audit C1); the server still
-##   builds the MSD curves (msd_unified_bundle) and calls these to fit them.
+##   tests/ can check them against simulated ground truth. The server builds the
+##   MSD curves (msd_unified_bundle) and calls these to fit them.
 ##
 ## WHAT LIVES HERE
 ##   (blur R: est_blur.R; callers pass the sequence-derived value) ... shared by the MSD fits, the
