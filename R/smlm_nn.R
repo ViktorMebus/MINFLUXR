@@ -10,7 +10,7 @@
 ##   nn_index_pairs, compute_batch_nn, safe_nn2, compute_cross_nn,
 ##   emst_edges (+ .prim_mst_edges, .kruskal_edges), .nn_pairs_scoped,
 ##   .mst_pairs_scoped, .nn_edge_pairs, build_nn_segments, perp_offset_xy,
-##   member_nn_stats
+##   cluster2_nn_table, member_nn_stats
 ##
 ## Part of the SMLM helpers; loaded by helpers_smlm.R (see its header for the data
 ## hierarchy and units). Plain functions, no Shiny: testable in the console.
@@ -609,6 +609,30 @@ perp_offset_xy <- function(p1, p2, offset_nm) {
   perp <- c(-dy / len, dx / len)
   if (length(mid) == 3) perp <- c(perp, 0)
   mid + perp * offset_nm
+}
+
+# GOAL: table of nearest-neighbour distances between Median Clusters, one point
+# per cluster (the median position of its localizations). Distances use x, y and
+# z, the same as the lines drawn between Median Clusters.
+#   df    : localizations with x, y, cluster2 and optionally z (no z counts as 0)
+#   k     : neighbours per cluster (clamped to the number of other clusters)
+#   range : keep distances inside c(min, max), nm
+# Returns one row per cluster and neighbour; zero rows when nothing qualifies.
+cluster2_nn_table <- function(df, k = 3L, range = c(0, Inf)) {
+  if (!"z" %in% names(df)) df$z <- 0
+  pts <- df %>%
+    dplyr::filter(!is.na(cluster2) & cluster2 != 0) %>%   # id 0 = in no cluster
+    dplyr::group_by(cluster2) %>%
+    dplyr::summarise(x = stats::median(x, na.rm = TRUE),
+                     y = stats::median(y, na.rm = TRUE),
+                     z = stats::median(z, na.rm = TRUE), .groups = "drop")
+  pm <- nn_index_pairs(as.matrix(pts[, c("x", "y", "z")]), k)
+  pm <- pm[pm[, 3] >= range[1] & pm[, 3] <= range[2], , drop = FALSE]
+  i <- pm[, 1]; ni <- pm[, 2]
+  data.frame(source_cluster2 = pts$cluster2[i], target_cluster2 = pts$cluster2[ni],
+             distance = round(pm[, 3], 2),
+             source_x = pts$x[i],  source_y = pts$y[i],  source_z = pts$z[i],
+             target_x = pts$x[ni], target_y = pts$y[ni], target_z = pts$z[ni])
 }
 
 # SINGLE SOURCE OF TRUTH for "how close are the members of a median cluster",

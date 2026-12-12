@@ -14,6 +14,9 @@ Results change where an entry says so.
 - **Fixed: "Within Median Cluster only" searches inside each Median Cluster.** Neighbours were searched
   among all points, and lines that left the cluster were then removed, so a point whose nearest neighbours
   lay outside its cluster lost lines. The lines and the NN distance table change when this option is on.
+- **Fixed: the NN table between Median Clusters uses 3D distances.** The table was computed in XY while the
+  drawn lines were 3D. For data with z, distances and nearest neighbours in the table can change; the table
+  also lists the z positions. Data without z gives the same distances as before.
 - **Nearest Neighbor Analysis: settings and default range.** The panel's settings are saved in the filter
   settings file. The distance range starts at 0 to 250 nm (previously 0 to 100 nm), so more lines and table
   rows appear by default.

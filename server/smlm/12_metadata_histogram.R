@@ -134,43 +134,10 @@ output$metadata_histogram <- renderPlotly({
 
 
 
-# ---- NN Table for Cluster2 (2D) ----
+# ---- NN table between Median Clusters (3D distances, as the drawn lines) ----
 nn_table_cluster2 <- reactive({
-  df <- plottable_data()
   req(isTRUE(input$enable_cluster2))
-  
-  df_geo <- df %>%
-    dplyr::filter(!is.na(cluster2) & cluster2 != 0) %>%
-    dplyr::group_by(cluster2) %>%
-    dplyr::summarise(
-      x = stats::median(x, na.rm = TRUE),
-      y = stats::median(y, na.rm = TRUE),
-      color = dplyr::first(color),    
-      .groups = "drop"
-    )
-  if (nrow(df_geo) < 2) return(df_geo[0, ])
-  
-  coords <- as.matrix(df_geo[, c("x","y")])
-  k_eff  <- min(input$nn_k_cluster2 + 1, nrow(coords))
-  nn     <- RANN::nn2(coords, k = k_eff)
-  
-  rows <- list()
-  for (i in 1:nrow(coords)) {
-    for (j in 2:k_eff) {
-      ni   <- nn$nn.idx[i, j]
-      dist <- as.numeric(nn$nn.dists[i, j])
-      if (dist >= input$distance_range_cluster2[1] && dist <= input$distance_range_cluster2[2]) {
-        rows[[length(rows) + 1]] <- data.frame(
-          source_cluster2 = df_geo$cluster2[i],
-          target_cluster2 = df_geo$cluster2[ni],
-          distance = round(dist, 2),
-          source_x = df_geo$x[i], source_y = df_geo$y[i],
-          target_x = df_geo$x[ni], target_y = df_geo$y[ni]
-        )
-      }
-    }
-  }
-  if (length(rows)) dplyr::bind_rows(rows) else df_geo[0, ]
+  cluster2_nn_table(plottable_data(), input$nn_k_cluster2, input$distance_range_cluster2)
 })
 
 

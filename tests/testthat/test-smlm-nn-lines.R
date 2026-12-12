@@ -149,3 +149,21 @@ test_that("Within Median Cluster only searches inside each cluster2 and skips id
     expect_equal(nrow(ed), if (mode == "mst") 6L else 4L)
   }
 })
+
+test_that("the NN table between Median Clusters uses 3D distances", {
+  # cluster medians: 2 is nearest to 1 in XY (30 nm) but 400 nm away in z; 3 is nearest in 3D
+  df <- data.frame(x = c(0, 30, 100, 5), y = 0, z = c(0, 400, 0, 0), cluster2 = c(1L, 2L, 3L, 0L))
+  tb <- cluster2_nn_table(df, k = 1)
+  expect_equal(tb$target_cluster2[tb$source_cluster2 == 1], 3L)
+  expect_equal(tb$distance[tb$source_cluster2 == 1], 100)
+  expect_false(any(c(tb$source_cluster2, tb$target_cluster2) == 0))
+  expect_equal(tb$target_z[tb$source_cluster2 == 1], 0)
+  # no z column: XY distances; k above the cluster count is clamped; range filters
+  flat <- cluster2_nn_table(df[, c("x", "y", "cluster2")], k = 9)
+  expect_equal(nrow(flat), 6L)
+  expect_equal(min(flat$distance), 30)
+  expect_true(all(cluster2_nn_table(df, k = 2, range = c(0, 150))$distance <= 150))
+  # nothing to report: an empty table with the same columns
+  expect_equal(nrow(cluster2_nn_table(df[1, ], k = 1)), 0L)
+  expect_named(cluster2_nn_table(df[1, ], k = 1), names(tb))
+})

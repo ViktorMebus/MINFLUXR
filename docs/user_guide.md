@@ -417,8 +417,7 @@ spheres or helices.
 
 Nearest-neighbour distances between the median positions of the clusters (one point per cluster), drawn
 as lines: *k* (default 3), a distance-range filter, optional numeric labels (font size and offset), and an
-Excel export. The drawn lines and their labels use 3D distances when the data has z. The exported table
-uses XY distances.
+Excel export. The lines, the labels and the table use 3D distances when the data has z.
 
 ### Background image overlay
 
@@ -474,18 +473,14 @@ you can exclude or inspect them.
 
 Each group gets its own colour. Additional options:
 
-- **Draw NN lines (2-color mode)** - cross-channel or within-channel nearest neighbours with *k*, a
-  distance range, optional labels, and a CSV export.
-- **2-color de-blink correction** - the same centroid/vote criteria as the mono-colour de-blinker,
-  with its own threshold, *Measure threshold from data* button and gap diagnostic. De-blinked IDs
-  carry their channel (`A-1`, `A-2` … / `B-1`, `B-2` …), and only members of the same channel can
-  merge, so two colours can never be de-blinked into one molecule. In 3D the de-blinked molecules
-  can be wrapped in alpha shapes.
-- **2-color Median Clustering** - Median Clustering run per channel, with the same DBSCAN / HDBSCAN /
-  OPTICS choice and the same cleanup steps (prefilter, core points only, prune, min members), plus
-  per-channel alpha shapes and isosurfaces in 3D. The isosurface uses the same density field and the
-  same padding dial as the mono-colour one, built from that channel's de-blinked molecule centroids
-  (trace medians when 2-color de-blinking is off).
+- **Nearest neighbours** are set in [Nearest Neighbor Analysis](#nearest-neighbor-analysis). Its
+  **Channel scope** picker selects lines within a channel, between channels, or both. A line within a
+  channel takes that channel's colour, and a line between channels is magenta.
+- **De-blinking** uses the settings under De-blink correction for both channels. De-blinked IDs carry
+  their channel (`A-1`, `A-2` … / `B-1`, `B-2` …), and only members of the same channel can merge. In 3D,
+  **Wrap 2-color de-blinked molecules** draws alpha shapes around them.
+- **Median Clustering** uses the settings under Median Clustering for both channels. Every cluster belongs
+  to one channel, and its wrap and isosurface are drawn per channel.
 
 Settings save and reset with the buttons at the bottom of the group.
 
