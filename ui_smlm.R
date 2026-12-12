@@ -560,7 +560,21 @@ smlm_ui <- fluidPage(
       helpText("NN computed from median positions (or cluster medians if clustering is enabled)."),
       conditionalPanel(
         condition = "input.show_nn_lines == true",
-        numericInput("nn_k", "Nearest Neighbors (k)", min = 1, max = 10, value = 4),
+        radioButtons("nn_connect", "Connect points by",
+                     choices = c("k nearest neighbours" = "knn",
+                                 "Minimum spanning tree" = "mst"),
+                     selected = "knn", inline = TRUE),
+        conditionalPanel(
+          condition = "input.nn_connect == 'knn'",
+          numericInput("nn_k", "Nearest Neighbors (k)", min = 1, max = 10, value = 4)
+        ),
+        conditionalPanel(
+          condition = "input.nn_connect == 'mst'",
+          helpText("The tree joins all points with the shortest total line length. ",
+                   "Distances are 3D when the data has z, also in the XY view."),
+          helpText("Edges outside the distance range are hidden, so lowering the upper limit ",
+                   "splits the tree into groups that are linked at that distance.")
+        ),
         checkboxInput("show_nn_labels", "Show NN distance labels", value = TRUE),
         conditionalPanel(
           condition = "input.show_nn_labels == true",
@@ -568,7 +582,7 @@ smlm_ui <- fluidPage(
           numericInput("nn_label_offset", "NN label offset (nm)", value = 5, min = 0, step = 1),
         ),
         
-        sliderInput("distance_range", "NN Distance Range", min = 0, max = 500, value = c(0, 100)),
+        sliderInput("distance_range", "NN Distance Range", min = 0, max = 500, value = c(0, 250)),
         # NN scope is THREE-valued, and unlike clustering "between" is legitimate
         # here: NN is a distance measure, not a merge. Comparing within against
         # between is one of the questions this panel exists to answer. One control
@@ -583,11 +597,21 @@ smlm_ui <- fluidPage(
                        selected = "within", inline = TRUE),
           helpText("Within: the nearest neighbour is searched only inside each channel. ",
                    "Between: only in OTHER channels (never a same-channel pair). ",
-                   "All: both, which is the distribution the other two partition.")
+                   "All: both, which is the distribution the other two partition."),
+          conditionalPanel(
+            condition = "input.nn_connect == 'mst'",
+            helpText("Spanning tree: Within draws one tree per channel and All draws one tree over ",
+                     "all channels. Between has no tree form and draws as Within.")
+          )
         ),
         conditionalPanel(
           condition = "input.enable_cluster2 == true",
-          checkboxInput("nn_within_cluster2", "Within Median Cluster only", value = FALSE)
+          checkboxInput("nn_within_cluster2", "Within Median Cluster only", value = FALSE),
+          conditionalPanel(
+            condition = "input.nn_within_cluster2 == true",
+            helpText("Neighbours and trees are found inside each Median Cluster, so lines only join ",
+                     "points with the same Median Cluster ID. Points outside every cluster (ID 0) get no lines.")
+          )
         ),
         downloadButton("download_nn_table", "Download NN Distance Table")
       ),

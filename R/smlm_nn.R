@@ -8,7 +8,9 @@
 ##
 ## CONTENTS (in file order)
 ##   nn_index_pairs, compute_batch_nn, safe_nn2, compute_cross_nn,
-##   .nn_pairs_scoped, build_nn_segments, perp_offset_xy, member_nn_stats
+##   emst_edges (+ .prim_mst_edges, .kruskal_edges), .nn_pairs_scoped,
+##   .mst_pairs_scoped, .nn_edge_pairs, build_nn_segments, perp_offset_xy,
+##   member_nn_stats
 ##
 ## Part of the SMLM helpers; loaded by helpers_smlm.R (see its header for the data
 ## hierarchy and units). Plain functions, no Shiny: testable in the console.
@@ -290,14 +292,16 @@ compute_cross_nn <- function(df, unit = "tid", k = 1L) {
 # =============================================================================
 
 # GOAL: the options of the NN-line overlay and NN table, read once from the app.
-#   nn_k            neighbours per point
+#   connect         "knn" (k nearest neighbours) or "mst" (minimum spanning tree)
+#   nn_k            neighbours per point (k-NN only)
 #   nn_mplex_scope  "within" / "across" / "all" channel pairs
 #   deblinked       de-blinking ran, so lines join molecule medians
 #   distance_range  keep lines whose length lies in this range (nm)
-#   within_cluster2 keep only lines inside one Median Cluster
+#   within_cluster2 search only inside each Median Cluster (cluster2 id 0 = none)
 #   label_offset    distance-label offset (nm)
 smlm_nn_options <- function(input) {
-  list(nn_k            = input[["nn_k"]] %||% 4,
+  list(connect         = if (identical(input[["nn_connect"]], "mst")) "mst" else "knn",
+       nn_k            = input[["nn_k"]] %||% 4,
        nn_mplex_scope  = input[["nn_mplex_scope"]] %||% "within",
        deblinked       = isTRUE(input[["enable_clustering"]]),
        distance_range  = input[["distance_range"]] %||% c(0, Inf),
@@ -323,6 +327,172 @@ smlm_nn_options <- function(input) {
                  mode = if (identical(scope, "across")) "between" else "within")
 }
 
+# ── Minimum spanning tree ────────────────────────────────────────────────────
+
+# GOAL: exact Euclidean minimum spanning tree by Prim's algorithm, computing one
+# row of distances per step (O(n^2) time, O(n) memory, no distance matrix).
+# Used for small sets and as the fallback when the triangulation cannot be built.
+#   P : numeric matrix, one row per point (no duplicate rows needed)
+# Returns a 3-col matrix (i, j, dist) with n - 1 rows.
+.prim_mst_edges <- function(P) {
+  n <- nrow(P)
+  if (n < 2L) return(matrix(numeric(0), ncol = 3))
+  tP     <- t(P)                    # columns = points, so one subtraction per step
+  in_t   <- logical(n)              # already in the tree
+  best   <- rep(Inf, n)             # shortest known distance to the tree
+  from   <- integer(n)              # tree point giving that distance
+  out    <- matrix(0, nrow = n - 1L, ncol = 3)
+  cur    <- 1L
+  in_t[cur] <- TRUE
+  for (it in seq_len(n - 1L)) {
+    d   <- sqrt(colSums((tP - P[cur, ])^2))   # distances from the newest tree point
+    upd <- !in_t & d < best
+    best[upd] <- d[upd]; from[upd] <- cur
+    j <- which.min(best)                      # closest point outside the tree
+    out[it, ] <- c(from[j], j, best[j])
+    in_t[j] <- TRUE; best[j] <- Inf; cur <- j
+  }
+  out
+}
+
+# GOAL: Kruskal's algorithm on a candidate edge list: keep the shortest edges
+# that join two separate pieces, until everything is one tree.
+#   n : number of points; E : 2-col integer matrix of candidate edges; w : lengths
+# Returns a 3-col matrix (i, j, dist); fewer than n - 1 rows means the candidates
+# did not connect every point (the caller then falls back to Prim).
+.kruskal_edges <- function(n, E, w) {
+  o <- order(w); E <- E[o, , drop = FALSE]; w <- w[o]
+  parent <- seq_len(n)                 # union-find forest
+  keep   <- logical(length(w)); nk <- 0L
+  for (e in seq_along(w)) {
+    # find the root of each end, compressing the path as we go
+    a <- E[e, 1L]; while (parent[a] != a) { parent[a] <- parent[parent[a]]; a <- parent[a] }
+    b <- E[e, 2L]; while (parent[b] != b) { parent[b] <- parent[parent[b]]; b <- parent[b] }
+    if (a != b) {
+      parent[a] <- b; keep[e] <- TRUE; nk <- nk + 1L
+      if (nk == n - 1L) break          # tree complete
+    }
+  }
+  cbind(E[keep, , drop = FALSE], w[keep])
+}
+
+# Above this many points the tree is built from the Delaunay triangulation;
+# below it Prim is fast and has no degenerate cases.
+EMST_PRIM_MAX <- 1500L
+
+# GOAL: the edges of the Euclidean minimum spanning tree of a point set, in the
+# same (i, ni, dist) layout as nn_index_pairs(), so the NN lines and NN table can
+# draw a tree with the code they use for k-NN pairs.
+# Distances use every coordinate column that varies, so 3D data gives a 3D tree
+# even when it is viewed in XY. A column with no spread (2D data stored with
+# z = 0) is dropped, which leaves every distance unchanged.
+# Method: every tree edge lies on the Delaunay triangulation, so Kruskal runs on
+# those edges (about 3n in 2D, 7n in 3D) instead of on all n^2 pairs. Small sets,
+# and sets the triangulation cannot handle (collinear, coplanar in 3D), use Prim.
+# Points at identical positions are joined to their first copy by a 0 nm edge.
+#   coords : numeric matrix (n x 2 or n x 3), finite values
+emst_edges <- function(coords) {
+  coords <- as.matrix(coords); storage.mode(coords) <- "double"
+  n <- nrow(coords)
+  empty <- matrix(numeric(0), ncol = 3)
+  if (is.null(n) || n < 2L) return(empty)
+
+  # 1) collapse identical positions: sort rows, find runs of equal rows,
+  #    map every row to the first row of its run
+  o <- do.call(order, unname(as.data.frame(coords)))
+  same_prev <- c(FALSE, rowSums(coords[o[-1L], , drop = FALSE] !=
+                                coords[o[-n],  , drop = FALSE]) == 0)
+  rep_of <- integer(n)
+  rep_of[o] <- o[!same_prev][cumsum(!same_prev)]
+  dup   <- which(rep_of != seq_len(n))
+  dup_e <- if (length(dup)) cbind(rep_of[dup], dup, 0) else empty
+  U <- which(rep_of == seq_len(n))      # one row per distinct position
+  m <- length(U)
+  if (m < 2L) return(dup_e)
+
+  # 2) drop coordinate columns with no spread (a flat z)
+  P <- coords[U, , drop = FALSE]
+  P <- sweep(P, 2L, colMeans(P))        # centred: qhull is happier near the origin
+  spread <- apply(P, 2L, function(v) diff(range(v)))
+  P <- P[, spread > 1e-9 * max(1, spread), drop = FALSE]
+
+  # 3) the tree on the distinct points
+  tree <- NULL
+  if (ncol(P) == 1L) {
+    # all points on one axis: the tree is the sorted chain
+    oo <- order(P[, 1L])
+    tree <- cbind(oo[-m], oo[-1L], diff(P[oo, 1L]))
+  } else if (m > EMST_PRIM_MAX) {
+    tri <- tryCatch(suppressWarnings(
+             geometry::delaunayn(P, options = "Qt Qbb Qc Qz", output.options = FALSE)),
+           error = function(e) NULL)
+    if (is.matrix(tri) && nrow(tri)) {
+      prs <- utils::combn(ncol(tri), 2L)          # every pair of simplex corners
+      E <- do.call(rbind, lapply(seq_len(ncol(prs)), function(c) tri[, prs[, c]]))
+      E <- cbind(pmin(E[, 1L], E[, 2L]), pmax(E[, 1L], E[, 2L]))
+      E <- E[!duplicated(E), , drop = FALSE]
+      w <- sqrt(rowSums((P[E[, 1L], , drop = FALSE] - P[E[, 2L], , drop = FALSE])^2))
+      tree <- .kruskal_edges(m, E, w)
+      if (nrow(tree) < m - 1L) tree <- NULL       # a point was left out: use Prim
+    }
+  }
+  if (is.null(tree)) tree <- .prim_mst_edges(P)
+
+  # 4) back to the caller's row numbers, plus the 0 nm duplicate edges
+  tree[, 1:2] <- U[tree[, 1:2]]
+  unname(rbind(tree, dup_e))
+}
+
+# GOAL: minimum spanning tree edges honouring the channel scope radio.
+#   "within" : one tree per channel (a forest; no edge crosses channels)
+#   "all"    : one tree over every channel together
+#   "across" : a spanning tree has no between-channel form; drawn as "within"
+# Single-channel data gives one tree.
+.mst_pairs_scoped <- function(df_geo, coords, opts) {
+  ch <- if ("channel" %in% names(df_geo)) df_geo$channel
+        else if ("mplex_channel" %in% names(df_geo)) df_geo$mplex_channel else NULL
+  scope <- opts$nn_mplex_scope %||% "within"
+  if (is.null(ch) || length(unique(ch[!is.na(ch)])) < 2L || identical(scope, "all"))
+    return(emst_edges(coords))
+  ok <- !is.na(ch)
+  .pairs_by_group(split(which(ok), ch[ok]), function(idx) emst_edges(coords[idx, , drop = FALSE]))
+}
+
+# GOAL: run a pair finder on each index group separately and put the results back
+# in the caller's row numbers.
+#   groups : list of integer row-index vectors
+#   fun    : function(idx) returning a (i, j, dist) matrix in idx-local rows
+.pairs_by_group <- function(groups, fun) {
+  out <- lapply(groups, function(idx) {
+    if (length(idx) < 2L) return(NULL)
+    pm <- fun(idx)
+    if (!nrow(pm)) return(NULL)
+    pm[, 1:2] <- idx[pm[, 1:2]]       # local rows -> caller's rows
+    pm
+  })
+  m <- do.call(rbind, out)
+  if (is.null(m)) matrix(numeric(0), ncol = 3) else unname(m)
+}
+
+# GOAL: the (i, ni, dist) pairs every NN-line and NN-table path draws, in one place.
+# Chooses k-NN or the spanning tree (opts$connect), honours the channel scope and,
+# with "Within Median Cluster only", searches inside each cluster2 separately, so
+# a line only ever joins points with the same cluster2 id. Points with cluster2 id
+# 0 (not in any Median Cluster) or NA get no lines in that mode.
+#   df_geo : one row per point (trace or de-blinked molecule), with channel and
+#            cluster2 columns when present
+#   coords : matching n x 3 matrix (x, y, z); distances are 3D
+#   opts   : smlm_nn_options()
+.nn_edge_pairs <- function(df_geo, coords, opts) {
+  pair_fun <- if (identical(opts$connect, "mst")) .mst_pairs_scoped else .nn_pairs_scoped
+  if (!isTRUE(opts$within_cluster2) || !"cluster2" %in% names(df_geo))
+    return(pair_fun(df_geo, coords, opts))
+  c2 <- df_geo$cluster2
+  ok <- !is.na(c2) & c2 != 0
+  .pairs_by_group(split(which(ok), c2[ok]), function(idx)
+    pair_fun(df_geo[idx, , drop = FALSE], coords[idx, , drop = FALSE], opts))
+}
+
 # core builder used by both 2D/3D
 #   opts : smlm_nn_options()
 build_nn_segments <- function(df, opts, is3d = TRUE) {
@@ -330,9 +500,7 @@ build_nn_segments <- function(df, opts, is3d = TRUE) {
   
   # If analysis_group isn't present, create NA column (scope=="all" will still work)
   if (!"analysis_group" %in% names(df)) df$analysis_group <- NA_integer_
-  
-  scope <- "all"
-  
+
   # 1) Choose medians: by cluster if enabled, else by tid
   if (isTRUE(opts$deblinked) && "cluster" %in% names(df)) {
     df_geo <- df %>%
@@ -371,54 +539,37 @@ build_nn_segments <- function(df, opts, is3d = TRUE) {
 
   if (nrow(df_geo) < 2) return(NULL)
 
+  # 2) pairs to draw (k-NN or spanning tree; channel scope; per Median Cluster)
   coords <- as.matrix(df_geo[, c("x","y","z")])
-  pm <- .nn_pairs_scoped(df_geo, coords, opts)
+  pm <- .nn_edge_pairs(df_geo, coords, opts)
   if (!nrow(pm)) return(NULL)
 
-  seg_x <- c(); seg_y <- c(); seg_z <- c()
-  lab_x <- c(); lab_y <- c(); lab_z <- c(); labs <- c()
-  e_i <- c(); e_j <- c(); e_d <- c()      # per-edge record, for channel colouring
-  seen  <- new.env(parent = emptyenv())
+  # 3) one line per undirected pair (k-NN lists A->B and B->A), first one kept
+  pm <- pm[!duplicated(cbind(pmin(pm[, 1], pm[, 2]), pmax(pm[, 1], pm[, 2]))), , drop = FALSE]
 
+  # 4) distance range
   dmin <- (opts$distance_range %||% c(0, Inf))[1]
   dmax <- (opts$distance_range %||% c(0, Inf))[2]
+  pm <- pm[pm[, 3] >= dmin & pm[, 3] <= dmax, , drop = FALSE]
+  if (!nrow(pm)) return(NULL)
+  e_i <- pm[, 1]; e_j <- pm[, 2]; e_d <- pm[, 3]
 
-  for (r in seq_len(nrow(pm))) {
-    i <- pm[r, 1]; ni <- pm[r, 2]
-    {
-      # dedupe undirected
-      key <- paste0(min(i, ni), "_", max(i, ni))
-      if (!is.null(seen[[key]])) next
-      seen[[key]] <- TRUE
+  # 5) line vertices: start, end, NA break, for every edge
+  seg_x <- as.numeric(rbind(coords[e_i, 1], coords[e_j, 1], NA_real_))
+  seg_y <- as.numeric(rbind(coords[e_i, 2], coords[e_j, 2], NA_real_))
+  seg_z <- as.numeric(rbind(coords[e_i, 3], coords[e_j, 3], NA_real_))
 
-      # within/between/all
-      g1 <- df_geo$analysis_group[i]
-      g2 <- df_geo$analysis_group[ni]
-      if (!pair_passes_scope(g1, g2, scope)) next
-
-      dist <- pm[r, 3]
-      if (dist < dmin || dist > dmax) next
-
-      # within-cluster2 filter
-      if (isTRUE(opts$within_cluster2) && "cluster2" %in% names(df_geo)) {
-        c2i <- df_geo$cluster2[i]; c2ni <- df_geo$cluster2[ni]
-        if (is.na(c2i) || is.na(c2ni) || c2i == 0 || c2ni == 0 || c2i != c2ni) next
-      }
-
-      seg_x <- c(seg_x, coords[i,1], coords[ni,1], NA_real_)
-      seg_y <- c(seg_y, coords[i,2], coords[ni,2], NA_real_)
-      seg_z <- c(seg_z, coords[i,3], coords[ni,3], NA_real_)
-
-      nn_off <- opts$label_offset %||% 5
-      if (!is.finite(nn_off) || nn_off < 0) nn_off <- 5
-      mid <- perp_offset_xy(coords[i,], coords[ni,], nn_off)
-      lab_x <- c(lab_x, mid[1]); lab_y <- c(lab_y, mid[2]); lab_z <- c(lab_z, mid[3])
-      labs  <- c(labs, round(dist, 2))
-      e_i <- c(e_i, i); e_j <- c(e_j, ni); e_d <- c(e_d, dist)
-    }
-  }
-
-  if (!length(seg_x)) return(NULL)
+  # 6) label positions: the midpoint, pushed sideways in XY by the label offset
+  #    (vector form of perp_offset_xy; z stays at the midpoint)
+  nn_off <- opts$label_offset %||% 5
+  if (!is.finite(nn_off) || nn_off < 0) nn_off <- 5
+  dx <- coords[e_j, 1] - coords[e_i, 1]; dy <- coords[e_j, 2] - coords[e_i, 2]
+  len <- sqrt(dx^2 + dy^2)
+  sh  <- ifelse(len < 1e-10, 0, nn_off / len)      # no sideways push for a point-like edge
+  lab_x <- (coords[e_i, 1] + coords[e_j, 1]) / 2 - dy * sh
+  lab_y <- (coords[e_i, 2] + coords[e_j, 2]) / 2 + dx * sh
+  lab_z <- (coords[e_i, 3] + coords[e_j, 3]) / 2
+  labs  <- round(e_d, 2)
 
   # Per-edge table, so the plot can colour a line by the channels it joins.
   # This is what the separate 2-colour NN panel used to exist for: a

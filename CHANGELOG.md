@@ -5,8 +5,18 @@ while the app is below 1.0 the panel layout and the settings JSON may still chan
 
 ## Unreleased
 
-No change to any existing analysis method or result.
+Results change where an entry says so.
 
+- **Nearest Neighbor Analysis: minimum spanning tree.** *Connect points by* switches the lines and the
+  distance table between k nearest neighbours and a minimum spanning tree over the trace or de-blinked
+  molecule medians. Distances are 3D when the data has z. The tree can be built per channel, over all
+  channels, or inside each Median Cluster. Method in `docs/MINFLUX_analysis_methods.md` §I-A.1a.
+- **Fixed: "Within Median Cluster only" searches inside each Median Cluster.** Neighbours were searched
+  among all points, and lines that left the cluster were then removed, so a point whose nearest neighbours
+  lay outside its cluster lost lines. The lines and the NN distance table change when this option is on.
+- **Nearest Neighbor Analysis: settings and default range.** The panel's settings are saved in the filter
+  settings file. The distance range starts at 0 to 250 nm (previously 0 to 100 nm), so more lines and table
+  rows appear by default.
 - **Directionality: step directions are tested against the TCP pattern.** At low photon limits the
   pattern can make some step directions more frequent (Vogler et al. 2025). A polar histogram of the
   absolute step directions and a test for the pattern's symmetry (6-fold for hexagon and triangle,

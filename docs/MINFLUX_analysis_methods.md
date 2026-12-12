@@ -90,7 +90,7 @@ Collapsing to trace/molecule medians is the mitigation for the labelling/blinkin
 (Part II §6.0). Most estimators can run on raw localizations or on medians (`enable_clustering`).
 
 ### I-A.1 Nearest-neighbour (NN) distances [Part II §6.1]
-- **Compute:** `nn_index_pairs(coords, k)` returns each point's `k` nearest neighbours (via `dbscan::kNN`).
+- **Compute:** `nn_index_pairs(coords, k)` returns each point's `k` nearest neighbours (via `RANN::nn2`).
   Multiplex/two-colour mode supports `mode = "within"` (same channel) or `"between"` (cross-channel only,
   never same channel) so a bivariate NN distance distribution can be built.
 - **Output:** the distribution of the k-th NN distance; median/quartiles per group. On de-blinked medians
@@ -106,6 +106,35 @@ Collapsing to trace/molecule medians is the mitigation for the labelling/blinkin
 - **Attribution.** NN distance as a spatial statistic originates with **Clark & Evans 1954**, whose
   index R = d̄_obs / d̄_Poisson is tested against a Poisson null. That index is not computed here,
   because the panel has no null.
+
+### I-A.1a Minimum spanning tree (MST) [Part II §6.1a]
+The Nearest Neighbor panel can connect the points by a minimum spanning tree in place of k-NN lines.
+The tree joins all points into one network with the shortest possible total line length. With n points
+it has n − 1 edges and no closed loops.
+
+- **Points:** one median position per de-blinked molecule, or per trace when de-blinking is off.
+- **Distances:** Euclidean in x, y and z. Data with a z coordinate gives a 3D tree, and the XY view shows
+  its projection. Data with a constant z gives a 2D tree.
+- **Compute:** `emst_edges(coords)` returns the edges and their lengths. Up to 1500 distinct positions it
+  uses Prim's algorithm (Prim 1957), which starts at one point and keeps adding the closest point outside
+  the tree. Larger sets use Kruskal's algorithm (Kruskal 1956), which adds edges from short to long and
+  skips every edge that would close a loop. Kruskal runs on the edges of the Delaunay triangulation
+  (`geometry::delaunayn`, Qhull, Barber et al. 1996). This triangulation contains a minimum spanning tree
+  of the points, so the result is exact and the app avoids computing all n(n − 1)/2 distances.
+- **Special cases:** points at the same position are joined by an edge of length 0. If the triangulation
+  fails or leaves points out, for example when all points lie on one line, Prim's algorithm is used.
+- **Channels:** *Within channel* builds one tree per channel and *All pairs* builds one tree over all
+  channels. *Between channels* is defined for k-NN only; with the tree selected it draws the same lines as
+  *Within channel*.
+- **Within Median Cluster only:** one tree is built inside each Median Cluster (`cluster2`). Points with ID
+  0 belong to no cluster and get no lines. The k-NN lines follow the same rule: neighbours are searched
+  among the members of the same cluster.
+- **Distance range:** the tree is built first, and edges outside the range are then hidden in the plot and
+  left out of the table. With the lower limit at 0, the pieces that remain are the single-linkage groups at
+  the upper limit (Gower & Ross 1969).
+- **Output:** lines on the 2D and 3D plots with optional length labels, and a table with one row per edge.
+- **Validation:** `tests/testthat/test-smlm-nn-lines.R` compares the total length with a full
+  distance-matrix calculation in 2D and 3D, and covers the special cases, channels and Median Clusters.
 
 ### I-A.2a De-blinking: merging re-blinks into molecules [Part II §6.1]
 
@@ -1572,6 +1601,22 @@ the labelling and blinking geometry (§6.0).
     by any density-based clustering. Refinement settings are declared choices; state them alongside any
     cluster count or structure size.
 
+### 6.1a Minimum spanning tree
+- **Established basis:** Kruskal 1956 and Prim 1957 (algorithms); Gower & Ross 1969 (link to
+  single-linkage clustering).
+- **MINFLUXR's adaptation:** the tree is built on trace or de-blinked molecule medians, with separate trees
+  per channel or per Median Cluster when selected (§I-A.1a).
+- ⚠ **Assumptions to check:**
+  - The tree connects every point, including background points. An edge shows that two points are close
+    compared with the other possible connections. It gives no evidence of a physical link.
+  - Each point's shortest edge goes to its nearest neighbour, so the short edges carry the same information
+    as the 1-NN distances. The long edges bridge gaps between groups.
+  - Edge lengths depend on labelling density and on the field of view. Missing labels and empty areas both
+    give longer edges. The panel has no null model.
+  - With de-blinking off, repeated blinks of one molecule add many short edges.
+  - Groups made by lowering the upper distance limit can chain: a row of closely spaced points joins two
+    separate structures. Use Median Clustering to define structures.
+
 ### 6.1b De-blinking (merging re-blinks)
 - **Established basis:** the *problem* is standard. Annibale et al. 2011 established blink-merging and
   the dark-time calibration for camera SMLM. Their temporal grouping does not transfer: a MINFLUX trace
@@ -1911,6 +1956,8 @@ the labelling and blinking geometry (§6.0).
 69. Beaumont MA, Zhang W, Balding DJ (2002). *Approximate Bayesian computation in population genetics.* Genetics 162(4):2025–2035. doi:10.1093/genetics/162.4.2025 *(ABC matching and regression adjustment, hollow-or-filled null)*
 70. Moosmayer T, Kiszka KA, Westphal V, Pape JK, Leutenegger M, Steffens H, Grant SGN, Sahl SJ, Hell SW (2024). *MINFLUX fluorescence nanoscopy in biological tissue.* PNAS 121(52):e2422020121. doi:10.1073/pnas.2422020121 *(background and stabilisation at depth)*
 71. Fitzpatrick LW, Woythe L, Huang Z, Schnorrenberg S, Zimmermann T, Albertazzi L (2025). *MINFLUX: µs and nm precision 3D tracking of dynamic lipid mobility on nanoparticles.* Nanoscale 17:16609. doi:10.1039/D5NR00948K *(loss of fast tracks)*
+72. Kruskal JB (1956). *On the shortest spanning subtree of a graph and the traveling salesman problem.* Proc. Am. Math. Soc. 7(1):48–50. doi:10.1090/S0002-9939-1956-0078686-7 *(minimum spanning tree)*
+73. Gower JC, Ross GJS (1969). *Minimum spanning trees and single linkage cluster analysis.* J. R. Stat. Soc. C (Appl. Stat.) 18(1):54–64. doi:10.2307/2346439
 
 **Reviews**
 22. Saxton MJ, Jacobson K (1997). *Single-Particle Tracking: Applications to Membrane Dynamics.* Annu. Rev. Biophys. Biomol. Struct. 26:373–399. doi:10.1146/annurev.biophys.26.1.373

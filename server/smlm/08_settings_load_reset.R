@@ -264,6 +264,22 @@ observeEvent(input$load_settings, {
     for (nm in c("hot_use_3d", "hot_show_foci"))
       if (!is.null(hs[[nm]])) updateCheckboxInput(session, nm, value = isTRUE(hs[[nm]]))
 
+    # ── Restore the Nearest Neighbor panel ─────────────────────────────────
+    # Only keys the file holds; files saved before this block leave the panel as is.
+    nn <- raw$nn %||% list()
+    for (nm in c("show_nn_lines", "show_nn_labels", "nn_within_cluster2"))
+      if (!is.null(nn[[nm]])) updateCheckboxInput(session, nm, value = isTRUE(nn[[nm]]))
+    for (nm in c("nn_connect", "nn_mplex_scope"))
+      if (is.character(nn[[nm]]) && length(nn[[nm]]) == 1L)
+        updateRadioButtons(session, nm, selected = nn[[nm]])
+    for (nm in c("nn_k", "nn_label_font_size", "nn_label_offset")) {
+      v <- suppressWarnings(as.numeric(nn[[nm]]))
+      if (length(v) == 1 && is.finite(v)) updateNumericInput(session, nm, value = v)
+    }
+    dr <- suppressWarnings(as.numeric(unlist(nn$distance_range)))
+    if (length(dr) == 2 && all(is.finite(dr)))
+      updateSliderInput(session, "distance_range", value = dr)
+
     # Update sd_filt so the actual spread filter reflects the loaded settings.
     # NA in the upper bound means the filter was at full range when saved
     # (Inf serialises to null/NA in JSON); restore it as Inf.

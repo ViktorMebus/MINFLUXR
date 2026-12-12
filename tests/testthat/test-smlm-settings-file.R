@@ -109,6 +109,10 @@ test_that("a saved settings file restores every setting in a new session", {
               cluster2_prune = TRUE, cluster2_prune_tol = 2.5, cluster2_min_members = 3,
               minpts2 = 9, eps2 = 150, dens_norm_unit = "tid", cluster_group_scope = "only:1",
               trim_outliers = TRUE, trim_k = 5, z_scale = 0.8, efo_range = c(0, 1e9),
+              # Nearest Neighbor panel (display, but it sets the exported NN table)
+              show_nn_lines = TRUE, nn_connect = "mst", nn_k = 3, show_nn_labels = FALSE,
+              nn_label_font_size = 9, nn_label_offset = 2, distance_range = c(10, 300),
+              nn_mplex_scope = "all", nn_within_cluster2 = TRUE,
               cluster2_per_file = cluster2_per_file_json(data.frame(
                 file = "f1", tag = "t1", eps2 = 120, minpts2 = 6L, stringsAsFactors = FALSE)))
   path <- tempfile(fileext = ".json"); on.exit(unlink(path), add = TRUE)
@@ -124,7 +128,7 @@ test_that("a saved settings file restores every setting in a new session", {
 
   rec <- new.env()
   spies <- c("updateCheckboxInput", "updateNumericInput", "updateRadioButtons", "updateSelectInput",
-             "updateTextInput")
+             "updateTextInput", "updateSliderInput")
   for (f in spies) assign(f, local({ fn <- f; function(session, inputId, ...) {
     a <- list(...); assign(inputId, a$value %||% a$selected, envir = rec); invisible(NULL) } }),
     envir = globalenv())

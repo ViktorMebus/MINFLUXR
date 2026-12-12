@@ -104,43 +104,36 @@ nn_table <- reactive({
 
   if (nrow(df_geo) < 2) return(df_geo[0, ])
 
+  # Pairs come from the same function as the drawn lines (k-NN or spanning tree,
+  # channel scope, and the per-Median-Cluster search), so table and plot agree.
+  # k-NN rows are directed (each point's own neighbours); tree rows are one per edge.
+  opts   <- smlm_nn_options(input)
   coords <- as.matrix(df_geo[, c("x","y","z")])
-  pm <- .nn_pairs_scoped(df_geo, coords, smlm_nn_options(input))
+  pm <- .nn_edge_pairs(df_geo, coords, opts)
   if (!nrow(pm)) return(df_geo[0, ])
 
-  rows <- list()
-  for (r in seq_len(nrow(pm))) {
-    i <- pm[r, 1]; ni <- pm[r, 2]
-    {
-      # ---- HERE: apply within/between/all filter
-      g1 <- df_geo$analysis_group[i]
-      g2 <- df_geo$analysis_group[ni]
-      if (!pair_passes_scope(g1, g2, scope)) next
+  # within/between/all filter on analysis groups
+  if (!identical(scope, "all"))
+    pm <- pm[mapply(pair_passes_scope, df_geo$analysis_group[pm[, 1]],
+                    df_geo$analysis_group[pm[, 2]], MoreArgs = list(scope = scope)), , drop = FALSE]
+  # distance range
+  rng <- opts$distance_range
+  pm <- pm[pm[, 3] >= rng[1] & pm[, 3] <= rng[2], , drop = FALSE]
+  if (!nrow(pm)) return(df_geo[0, ])
 
-      dist <- pm[r, 3]
-      if (dist < input$distance_range[1] || dist > input$distance_range[2]) next
-
-      # within-cluster2 filter
-      if (isTRUE(input$nn_within_cluster2) && isTRUE(input$enable_cluster2)) {
-        c2i <- df_geo$cluster2[i]; c2ni <- df_geo$cluster2[ni]
-        if (is.na(c2i) || is.na(c2ni) || c2i == 0 || c2ni == 0 || c2i != c2ni) next
-      }
-
-      rows[[length(rows) + 1]] <- data.frame(
-        source_id  = df_geo$id[i],
-        target_id  = df_geo$id[ni],
-        distance   = round(dist, 2),
-        source_x   = df_geo$x[i],  source_y = df_geo$y[i],  source_z = df_geo$z[i],
-        target_x   = df_geo$x[ni], target_y = df_geo$y[ni], target_z = df_geo$z[ni],
-        source_cluster  = if ("cluster" %in% names(df_geo)) df_geo$cluster[i] else NA,
-        target_cluster  = if ("cluster" %in% names(df_geo)) df_geo$cluster[ni] else NA,
-        source_cluster2 = df_geo$cluster2[i],
-        target_cluster2 = df_geo$cluster2[ni],
-        stringsAsFactors = FALSE
-      )
-    }
-  }
-  out <- if (length(rows)) dplyr::bind_rows(rows) else df_geo[0, ]
+  i <- pm[, 1]; ni <- pm[, 2]
+  out <- data.frame(
+    source_id  = df_geo$id[i],
+    target_id  = df_geo$id[ni],
+    distance   = round(pm[, 3], 2),
+    source_x   = df_geo$x[i],  source_y = df_geo$y[i],  source_z = df_geo$z[i],
+    target_x   = df_geo$x[ni], target_y = df_geo$y[ni], target_z = df_geo$z[ni],
+    source_cluster  = if ("cluster" %in% names(df_geo)) df_geo$cluster[i] else NA,
+    target_cluster  = if ("cluster" %in% names(df_geo)) df_geo$cluster[ni] else NA,
+    source_cluster2 = df_geo$cluster2[i],
+    target_cluster2 = df_geo$cluster2[ni],
+    stringsAsFactors = FALSE
+  )
   names(out)[names(out) == "source_id"] <- paste0("source_", id_label)
   names(out)[names(out) == "target_id"] <- paste0("target_", id_label)
   out

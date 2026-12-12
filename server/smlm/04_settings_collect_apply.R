@@ -202,6 +202,22 @@ get_ui_settings <- reactive({
       hot_box_top     = input$hot_box_top,
       hot_metric      = input$hot_metric,
       hot_curve_mode  = input$hot_curve_mode
+    ),
+
+    # ── Nearest Neighbor panel ──────────────────────────────────────────────
+    # The lines and the NN distance table follow these, so a reload must draw
+    # and export the same pairs: k-NN or spanning tree, k, the distance range,
+    # the channel scope and the per-Median-Cluster search.
+    nn = list(
+      show_nn_lines      = isTRUE(input$show_nn_lines),
+      nn_connect         = input$nn_connect,
+      nn_k               = input$nn_k,
+      show_nn_labels     = isTRUE(input$show_nn_labels),
+      nn_label_font_size = input$nn_label_font_size,
+      nn_label_offset    = input$nn_label_offset,
+      distance_range     = input$distance_range,
+      nn_mplex_scope     = input$nn_mplex_scope,
+      nn_within_cluster2 = isTRUE(input$nn_within_cluster2)
     )
   )
 })

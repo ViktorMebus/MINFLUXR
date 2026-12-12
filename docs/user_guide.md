@@ -274,12 +274,28 @@ TID medians) become the representative points for downstream analysis including 
 
 ### Nearest Neighbor Analysis
 
-Nearest-neighbour distances computed from median positions: de-blinked molecule medians when
-de-blink correction is on, trace medians otherwise. Controls: *k*, optional distance labels (font
-size and offset), a distance-range filter, and a downloadable table. NN lines are drawn on the plot.
+Draws lines between median positions and lists their lengths: de-blinked molecule medians when
+de-blink correction is on, trace medians otherwise. Distances are 3D when the data has z, also in the XY
+view. **Connect points by** selects which points are joined:
 
-When multiplexing is active a **scope** picker appears (within channel / between channels), and when
-Median Clustering is active a **Within Median Cluster only** option restricts the search.
+- **k nearest neighbours** joins each point to its *k* closest points.
+- **Minimum spanning tree** joins all points into one network with the shortest possible total line
+  length. Every point can be reached from every other point, and there are no closed loops. See
+  [Minimum Spanning Tree](#minimum-spanning-tree).
+
+Other controls: optional distance labels (font size and offset), a distance range (0 to 250 nm by
+default, up to 500 nm), and a downloadable table. Lines outside the distance range are hidden and left out
+of the table, so a tree with long edges shows up as several pieces.
+
+With two or more channels a **Channel scope** picker appears (within channel / between channels / all
+pairs). The tree is drawn per channel for *within* and over all channels for *all pairs*. *Between
+channels* applies to nearest neighbours; with the tree selected it draws the same lines as *within*.
+
+When Median Clustering is active, **Within Median Cluster only** searches for neighbours, or builds the
+tree, inside each Median Cluster separately. Lines then join points with the same Median Cluster ID, and
+points outside every cluster (ID 0) get no lines.
+
+The panel's settings are saved with **Download Filter Settings**.
 
 ### Median Clustering
 
@@ -397,11 +413,12 @@ where $\ell$ is the PC1 half-extent (chord half-length) and $s$ is the PC2 exten
 It is only valid for arc-like clusters viewed roughly edge-on, and means nothing for complete rings,
 spheres or helices.
 
-#### NN distances within Median Clusters
+#### NN distances between Median Clusters
 
-Nearest-neighbour distances between the representative points inside each cluster, drawn as lines:
-*k* (default 3), a distance-range filter, optional numeric labels (font size and offset), and a CSV
-export.
+Nearest-neighbour distances between the median positions of the clusters (one point per cluster), drawn
+as lines: *k* (default 3), a distance-range filter, optional numeric labels (font size and offset), and an
+Excel export. The drawn lines and their labels use 3D distances when the data has z. The exported table
+uses XY distances.
 
 ### Background image overlay
 
@@ -787,7 +804,8 @@ channels share a grid. Co-localization is the Pearson *r* between the two densit
 
 - **Export MINFLUX data (.csv)** - the currently filtered localizations
 - **Download Filter Settings** - all filter parameters as JSON, reloadable
-- **NN distance tables** - CSV export of nearest-neighbour results (mono-colour, 2-colour, and within-cluster)
+- **NN distance tables** - Excel files (`.xlsx`): the distances of the Nearest Neighbor panel, with a second
+  sheet of channel pairs when the data has channels, and the distances between Median Clusters
 - **Median Cluster metrics table** - per-cluster morphology and fit results
 - **Per-trace split confidence** - 2-colour posterior probabilities
 
@@ -1309,6 +1327,28 @@ either the IQR or the MAD as a spread indicator.
 > **A sharp peak below ~40 nm is usually the label footprint.** The distance-range
 > filter trims the histogram but does not correct that bias. NN carries no CSR reference; use
 > Ripley's L(r) with its envelope if you need significance.
+
+---
+
+### Minimum Spanning Tree
+
+The minimum spanning tree (MST) connects $n$ points with $n - 1$ edges and no closed loops, so that the
+total edge length is as small as possible:
+
+```math
+T^{*} = \arg\min_{T} \sum_{(i,j) \in T} \|\mathbf{p}_i - \mathbf{p}_j\|
+```
+
+where $T$ runs over all trees that connect every point and $\mathbf{p}_i$ is the median position of a trace
+or de-blinked molecule, in 3D when the data has z. Up to 1500 points the tree is built with Prim's
+algorithm. Larger sets use Kruskal's algorithm on the edges of the Delaunay triangulation, which contains a
+minimum spanning tree. Both give the exact minimum.
+
+> Each point's shortest edge goes to its nearest neighbour, and the long edges bridge the gaps between
+> groups. With the lower distance limit at 0, lowering the upper limit splits the tree into single-linkage
+> groups at that distance. A row of closely spaced points can join two structures this way, so use Median
+> Clustering to define structures. Edge lengths grow when labels are missing, and the tree has no CSR
+> reference. An edge is no evidence of a physical link between two molecules.
 
 ---
 
@@ -2053,6 +2093,7 @@ MINFLUX data and the **assumptions to check** on your own data before trusting a
 | [Fast-diffusion ceiling](#fast-diffusion-ceiling) | Vogler 2025 [7] |
 | [Track segmentation (change points)](#track-segmentation--change-point--gmm) | Killick, Fearnhead & Eckley 2012 [21] (PELT) |
 | [Nearest-neighbour distances](#nearest-neighbour-distances) | Clark & Evans 1954 [28] |
+| [Minimum spanning tree](#minimum-spanning-tree) | Prim 1957 [51]; Kruskal 1956 [52]; Gower & Ross 1969 [53] (single linkage); Barber 1996 [47] (Qhull) |
 | [Median Clustering](#median-clustering) | Ester 1996 [29] (DBSCAN); Ankerst 1999 [30] (OPTICS); Campello 2013 [31] (HDBSCAN) |
 | [Ripley's L(r)](#ripleys-lr) | Ripley 1977 [32]; Besag 1977 [33]; Dixon 2002 [35] |
 | [Bivariate Ripley's L₁₂(r)](#bivariate-ripleys-l₁₂r) | Lotwick & Silverman 1982 [34] |
@@ -2125,6 +2166,9 @@ MINFLUX data and the **assumptions to check** on your own data before trusting a
 45. Pearson K (1901). *On lines and planes of closest fit to systems of points in space* (PCA). Philosophical Magazine 2(11):559–572. doi:10.1080/14786440109462720
 46. Cleveland WS (1979). *Robust locally weighted regression and smoothing scatterplots* (loess). J. Am. Stat. Assoc. 74(368):829–836. doi:10.1080/01621459.1979.10481038
 47. Barber CB, Dobkin DP, Huhdanpaa H (1996). *The quickhull algorithm for convex hulls.* ACM Trans. Math. Softw. 22(4):469–483. doi:10.1145/235815.235821
+51. Prim RC (1957). *Shortest connection networks and some generalizations.* Bell Syst. Tech. J. 36(6):1389–1401. doi:10.1002/j.1538-7305.1957.tb01515.x
+52. Kruskal JB (1956). *On the shortest spanning subtree of a graph and the traveling salesman problem.* Proc. Am. Math. Soc. 7(1):48–50. doi:10.1090/S0002-9939-1956-0078686-7
+53. Gower JC, Ross GJS (1969). *Minimum spanning trees and single linkage cluster analysis.* J. R. Stat. Soc. C (Appl. Stat.) 18(1):54–64. doi:10.2307/2346439
 
 **Reviews**
 
