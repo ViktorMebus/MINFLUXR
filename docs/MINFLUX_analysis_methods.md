@@ -33,8 +33,7 @@ given question.
 
 > **Scope.** Analysis methods specific to MINFLUX are thinly covered in the literature. Most tools here
 > are MINFLUXR's own adaptation of an established method, and some (marked *tool-original*) were built
-> for MINFLUX data. They describe one considered way to handle such data, and none has been validated
-> by other groups.
+> for MINFLUX data. They describe one considered way to handle such data.
 
 ---
 
@@ -67,10 +66,6 @@ where they appear.
 | R_abs | blur offset R·Δt₁: every step's effective diffusion time is Δt − 2·R_abs | ms |
 | τ | lag time of an MSD point | ms |
 | n | number of points (localizations, units or members) in the set analysed | – |
-
-Free Brownian motion with localization error and motion blur gives, per step and for the MSD:
-
-**E[|Δr|²] = 2d·D·(Δt − 2·R_abs) + 2d·σ²**,  **MSD(τ) = 2d·D·τ + 2d·σ² − 4d·D·R_abs**.
 
 ## I-A. SMLM (imaging) analysis
 
@@ -782,6 +777,10 @@ relative comparison between conditions acquired identically; never as an absolut
 
 ## I-B. Tracking (SPT) analysis
 
+Free Brownian motion with localization error and motion blur gives, per step and for the MSD:
+
+**E[|Δr|²] = 2d·D·(Δt − 2·R_abs) + 2d·σ²**,  **MSD(τ) = 2d·D·τ + 2d·σ² − 4d·D·R_abs**.
+
 ### I-B.0 Cycle time & Time-Signature Analysis (the foundation for everything Δt-aware)
 The **Time Signature Analysis (TSA)** tab is an R port of the time-signature analysis in MinSpt
 (*Toolbox_for_MINFLUX_SPT*; Vogler et al. 2025, *Commun. Biol.*). The correspondence:
@@ -801,7 +800,7 @@ between cluster centres); (5) the modal Δt as a last resort. The resulting t_c 
 quality gate, cycle-index MSD binning, the blur correction and the D-map. A step's **cycle count** is
 `n_cyc = round((Δt − SW) / t_c)`; **integrated (single-cycle)** steps have n_cyc = 1.
 
-**Δt is quantised.** MINFLUX intervals follow **Δt = k·t_c + SW** with no meaningful jitter within a
+**Δt is quantized.** MINFLUX intervals follow **Δt = k·t_c + SW** with no meaningful jitter within a
 cycle: each peak of the Δt distribution is a near-delta spike. Two consequences follow.
 - **The modal Δt is not the cycle time.** It is `1·t_c + SW`, and treating it as t_c biases every D
   low by the ratio SW/t_c. The cluster cycle therefore takes t_c as the **spacing between interval

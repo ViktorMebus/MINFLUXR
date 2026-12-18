@@ -43,8 +43,7 @@ Each tab is split into a **Display** sub-tab (sidebar controls + plot) and an **
 (per-panel plots and exportable tables).
 
 The app is designed around Abberior MINFLUX `.npy` and `.json` exports, but also accepts `.csv` files
-in pyMINFLUX format or MINFLUXR's own export. In principle any `.csv` with x/y coordinates works,
-though this has not been tested.
+in pyMINFLUX format or MINFLUXR's own export. In principle any `.csv` with x/y coordinates should work.
 
 ---
 
@@ -91,7 +90,7 @@ Or open `app.R` in RStudio and click **Run App**. The maximum upload size is set
 
 ---
 
-## A first run
+## The first run
 
 1. **Launch** the app and pick a tab: **SMLM Analysis** for fixed-cell localization data,
    **Tracking Analysis** for single-particle tracks, **MINFLUX Simulator** to generate synthetic data.
@@ -123,37 +122,35 @@ labelling density, photon counts), so each method box states its assumptions and
 leaves the judgement to you. Tools built for this app say so in their method box.
 
 The estimators behind the tracking panels live in `R/est_*.R` and the SMLM computations in
-`R/smlm_*.R`, all as plain functions, and `tests/` checks them against ground truth from the simulator (`Rscript tests/run_tests.R`;
-slow Monte-Carlo tests with `MINFLUXR_SLOW_TESTS=true`). The longer validation runs and their
-results are in `tests/validation/`.
+`R/smlm_*.R`, all as plain functions.
 
 ---
 
 ## Documentation
 
-**Which document answers your question**
+**Documentation overview**
 
-| If you want to know ... | Read |
+| Detailed documentation | Read |
 |---|---|
-| what a control does, or how to read a plot or table | [`docs/user_guide.md`](docs/user_guide.md), under the tab and panel |
-| how a number is calculated (formula, corrections, units) | [`docs/MINFLUX_analysis_methods.md`](docs/MINFLUX_analysis_methods.md), Part I |
-| whether a method suits your data, and what to check first | [`docs/MINFLUX_analysis_methods.md`](docs/MINFLUX_analysis_methods.md), Part II: the sources each method rests on and the assumptions to check |
-| where the tracking σ<sub>loc</sub> comes from, and why the prefactor must be calibrated | [`docs/sigma_loc_model.md`](docs/sigma_loc_model.md) |
-| what the SMLM simulator models and how far to trust it | [`docs/simulator.md`](docs/simulator.md) |
-| what the diffusion (tracking) simulator models and what its built-in round-trip computes | [`docs/simulation_module.md`](docs/simulation_module.md) |
-| whether a result can be reproduced | the [Reproducibility](docs/user_guide.md#reproducibility) section of the user guide |
-| what changed between versions | [`CHANGELOG.md`](CHANGELOG.md) |
-| where the code for a panel lives, or how to add one | [`server/README.md`](server/README.md), then the header of the part file |
-| how the app is built and how data flows through it | [`docs/architecture.md`](docs/architecture.md) |
-| what was taken from other software | [`THIRD-PARTY.md`](THIRD-PARTY.md) |
-| how to report a bug or contribute | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| How to read a plot, a table or understand a control | [`docs/user_guide.md`](docs/user_guide.md), under the tab and panel |
+| Key calculations (formula, corrections, units) | [`docs/MINFLUX_analysis_methods.md`](docs/MINFLUX_analysis_methods.md), Part I |
+| Method viability for data | [`docs/MINFLUX_analysis_methods.md`](docs/MINFLUX_analysis_methods.md), Part II: the sources each method rests on and the assumptions to check |
+| Localization error σ<sub>loc</sub> | [`docs/sigma_loc_model.md`](docs/sigma_loc_model.md) |
+| SMLM simulator modeling common labeling strategies and acquisition settings | [`docs/simulator.md`](docs/simulator.md) |
+| Tracking simulator | [`docs/simulation_module.md`](docs/simulation_module.md) |
+| Reproducibility guide | the [Reproducibility](docs/user_guide.md#reproducibility) section of the user guide |
+| Changelog for software updates | [`CHANGELOG.md`](CHANGELOG.md) |
+| Code organization and overall panels | [`server/README.md`](server/README.md) |
+| App organization | [`docs/architecture.md`](docs/architecture.md) |
+| Parts used from others, rewritten to MINFLUXR | [`THIRD-PARTY.md`](THIRD-PARTY.md) |
+| How to report a bug or contribute | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
 **All documents**
 
 | File | Contents |
 |------|----------|
 | [`docs/user_guide.md`](docs/user_guide.md) | Panel-by-panel reference: every control, every output, and the calculations behind them |
-| [`docs/MINFLUX_analysis_methods.md`](docs/MINFLUX_analysis_methods.md) | Part I: the implementation and maths of every analysis. Part II: for each method, the published sources it rests on, what MINFLUXR adapts for MINFLUX data, and the assumptions to check on your own data |
+| [`docs/MINFLUX_analysis_methods.md`](docs/MINFLUX_analysis_methods.md) | Part I: the implementation and key calculations for every analysis. Part II: for each method, the published sources it rests on, what MINFLUXR adapts for MINFLUX data, and the assumptions to check on your own data |
 | [`docs/simulator.md`](docs/simulator.md) | The Simulator tab: what each stage models and where it departs from real MINFLUX |
 | [`docs/simulation_module.md`](docs/simulation_module.md) | The ground-truth diffusion simulator: model, outputs and the built-in CVE round-trip on D |
 | [`docs/sigma_loc_model.md`](docs/sigma_loc_model.md) | The tracking localization-precision model: derivation and immobile-sample calibration |
@@ -181,15 +178,15 @@ Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT
 ## Citing MINFLUXR
 
 If you use MINFLUXR in published work, please cite it using the metadata in [`CITATION.cff`](CITATION.cff)
-(GitHub's "Cite this repository" button reads it). Each release is archived on Zenodo; the DOI
+(GitHub's "Cite this repository" button). Each release is archived on Zenodo; the DOI
 [10.5281/zenodo.24194196](https://doi.org/10.5281/zenodo.24194196) always points to the latest version, and
 the Zenodo page lists a DOI for each individual version. The time-signature analysis and MSD workflow are R ports
-of Bela Vogler's [Toolbox_for_MINFLUX_SPT](https://github.com/Zatyrus/Toolbox_for_MINFLUX_SPT) (GPL-3.0);
+of Vogler's [Toolbox_for_MINFLUX_SPT](https://github.com/Zatyrus/Toolbox_for_MINFLUX_SPT) (GPL-3.0);
 please also cite Vogler et al. 2025 when you use them.
 
 ---
 
-## Licence
+## License
 
 MINFLUXR is licensed under the **GNU General Public License v3.0 or later** ([`LICENSE`](LICENSE)).
 
@@ -206,7 +203,4 @@ licences of the R packages MINFLUXR depends on (installed from CRAN, not redistr
 
 ## AI declaration
 
-This app was in parts coded by the author, in collaboration with Claude Code (Opus 4.6, 4.8 and 5.5). Claude Code was used to optimize, research and design experiments to uncover various implementation possibilities. Claude Code has been implemented in our workflow, to create or revise code, where various functionalities were tested by the authors, before being refined. Code created by AI, was reviewed by the authors and other AI models. AI was used to create markdowns in the code to clarify its inputs, outputs and functionalities. 
-
-I started this as a simple MINFLUX viewer, yet AI enabled expansion of the tool to be more profound. We hope this app can be used as a way to explore MINFLUX data, without having to have extensive coding experience.
-
+This app was in parts coded by the author, in collaboration with Claude Code (Opus 4.6, 4.8 and 5.5). Claude Code was used to optimize, research and design experiments to uncover various implementation possibilities. Claude Code has been implemented in our workflow, to create or revise code, where various functionalities were tested by the authors, before being refined. Code created by AI, was reviewed by the authors and tested. Other AI models were also used to re-read the code afterwards. AI was used to create markdowns in the code, detailed documentation markdowns. Documentation is afterwards continously reviewed by the author and amended if bugs/mistakes happen with AI code. 

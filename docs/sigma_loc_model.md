@@ -24,9 +24,6 @@ should not be:
 | **motion blur** | the estimate is a time-average of the path over the cycle, so it is a *shrunken* (smoothed) position | the D estimator (CVE, with R from the sequence timing) |
 | **tracker wander** | the feedback loop repositions the TCP using its own noisy estimate, so the reported coordinate drifts even for a stationary emitter | §5, reported separately as $D_w$ |
 
-Conflating the third with the first is the specific failure mode of every trajectory-based
-estimator, and §5 shows it measurably.
-
 σ_loc is also a **precision**. Systematic offsets shift positions without adding scatter: the
 distance from the dye to the labelled protein (linkage error), drift and vibration of the instrument,
 and offsets from background or from a dye that flickers during the pattern. They appear in none of the
@@ -220,7 +217,7 @@ limit applies to every estimator, MLE included.
 
 ### 3.2 What an immobile sample shows
 
-On an immobile sample all apparent motion is instrumental, so the MSD would be flat at $4\sigma^2$ if
+On an immobile sample all apparent motion should be instrumental, so the MSD should be mostly flat at $4\sigma^2$ if
 the only error were white localization noise. On a feedback-tracked instrument it is not: it rises
 sub-diffusively at short lags, flattens into a shoulder and then creeps upward. It is neither a plateau
 (white noise alone) nor a straight line (white noise plus free diffusion).

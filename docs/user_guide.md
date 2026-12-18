@@ -51,8 +51,7 @@ final iteration is chosen: `.npy` uses the `fnl` flag when present, `.json` uses
 
 Multiple files can be loaded and switched between with the *Active file* selector. `.npy` and `.json`
 are read with **raw z** and get the axial factor applied afterwards; CSVs are first returned to raw so
-every source lands on the same footing (see *Axial (z) calibration*). **DCR pooling** is on by
-default for `.npy`/`.json`, adding an ECO-weighted `dcr_pooled` column.
+every source lands on the same footing (see *Axial (z) calibration*).
 
 ---
 
@@ -89,7 +88,7 @@ simultaneously; use the **Active file** selector to switch between them, and **R
 to drop one. **Lock filters** preserves current filter values when switching files.
 
 - **Pool DCR across iterations** (on by default for `.npy` / `.json`) adds an ECO-weighted
-  `dcr_pooled` column, a less noisy DCR summary than the final iteration alone.
+  `dcr_pooled` column, a less noisy DCR summary than the final iteration alone. An R port of pyMINFLUX DCR pooling.
 - **Display mode** toggles 2D / 3D. In 2D, **Viewing plane** selects XY, XZ or YZ; XZ and YZ are
   greyed out, but still shown, when the dataset has no axial variation.
 
@@ -240,7 +239,7 @@ enough.
   than "merged within X nm". Because it is relative, there is no single nanometre figure to quote or
   to compare against another dataset.
 
-De-blinking only merges traces; it never deletes them. A trace that cannot be merged becomes its own
+De-blinking merge traces sitting adjacently, while a trace that cannot be merged becomes its own
 single-blink molecule, so every trace that survived filtering is still counted. Data is removed only by
 the metadata filters, the optional outlier trimming and the spread filters, where you can see and undo
 it.
@@ -248,7 +247,7 @@ it.
 #### Choosing the threshold
 
 *Measure threshold from data* sets it from your own file: it measures the per-axis trace spread and
-returns **k × that spread**, with *k* defaulting to 2.8.
+returns **k × calculated spread**, with *k* defaulting to 2.8 (seems to work well for my own things).
 
 The threshold is the trace spread times *k*, with no drift term. Sample drift is measured and
 reported in the [Localization Precision Cloud](#panels) QC panel, but kept out of this number. The only

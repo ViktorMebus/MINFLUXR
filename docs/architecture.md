@@ -118,8 +118,7 @@ once narrowed, it applies to every loaded file.
 
 Differences between the two chains, by design:
 
-- crops (3D trimmer, 2D crop to view) belong to the active dataset and do not restrict the
-  all-files panels;
+- crops (3D trimmer, 2D crop to view) belong to the active dataset only;
 - `make_positive` shifts coordinates for display in the main plot only;
 - density thinning applies to the all-files chain only, to make files comparable.
 
